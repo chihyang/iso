@@ -550,6 +550,10 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     qiskit_suite_dir = suite_root / "qiskit"
     qsim_suite_dir = suite_root / "qsim"
     qtorch_suite_dir = suite_root / "qtorch"
+    quimb_mps_dense_suite_dir = suite_root / "quimb-mps-dense"
+    quimb_mps_compact_suite_dir = suite_root / "quimb-mps-compact"
+    quimb_perm_mps_dense_suite_dir = suite_root / "quimb-perm-mps-dense"
+    quimb_perm_mps_compact_suite_dir = suite_root / "quimb-perm-mps-compact"
     quimb_suite_dir = suite_root / "quimb"
 
     ppl_dir = suite_root / "ppl"
@@ -560,6 +564,10 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     iso_fgg_result_dir = suite_root / "iso-fgg-text"
     qsim_result_dir = suite_root / "qsim-text"
     qtorch_result_dir = suite_root / "qtorch-text"
+    quimb_mps_dense_result_dir = suite_root / "quimb-mps-dense-text"
+    quimb_mps_compact_result_dir = suite_root / "quimb-mps-compact-text"
+    quimb_perm_mps_dense_result_dir = suite_root / "quimb-perm-mps-dense-text"
+    quimb_perm_mps_compact_result_dir = suite_root / "quimb-perm-mps-compact-text"
     quimb_result_dir = suite_root / "quimb-text"
 
     tqdm.write(f"Running benchmark {suite_name}")
@@ -575,6 +583,10 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         f"{row_tag}:qiskit-simulation",
         f"{row_tag}:qsim-simulation",
         f"{row_tag}:qtorch-simulation",
+        f"{row_tag}:quimb-mps-dense-simulation",
+        f"{row_tag}:quimb-mps-compact-simulation",
+        f"{row_tag}:quimb-perm-mps-dense-simulation",
+        f"{row_tag}:quimb-perm-mps-compact-simulation",
         f"{row_tag}:quimb-simulation",
     ]
 
@@ -641,6 +653,10 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     qiskit_simulation: List[float] = []
     qsim_simulation: List[float] = []
     qtorch_simulation: List[float] = []
+    quimb_mps_dense_simulation: List[float] = []
+    quimb_mps_compact_simulation: List[float] = []
+    quimb_perm_mps_dense_simulation: List[float] = []
+    quimb_perm_mps_compact_simulation: List[float] = []
     quimb_simulation: List[float] = []
     if opts.run_comparison_simulators:
         qiskit_simulation = run_command(
@@ -679,6 +695,54 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
             opts,
         )
 
+        quimb_mps_dense_simulation = run_command(
+            quimb_mps_dense_suite_dir,
+            ".py",
+            "-quimb-mps-dense.txt",
+            ["python"],
+            quimb_mps_dense_result_dir,
+            "",
+            ">",
+            tags[8],
+            opts,
+        )
+
+        quimb_mps_compact_simulation = run_command(
+            quimb_mps_compact_suite_dir,
+            ".py",
+            "-quimb-mps-compact.txt",
+            ["python"],
+            quimb_mps_compact_result_dir,
+            "",
+            ">",
+            tags[9],
+            opts,
+        )
+
+        quimb_perm_mps_dense_simulation = run_command(
+            quimb_perm_mps_dense_suite_dir,
+            ".py",
+            "-quimb-perm-mps-dense.txt",
+            ["python"],
+            quimb_perm_mps_dense_result_dir,
+            "",
+            ">",
+            tags[10],
+            opts,
+        )
+
+        quimb_perm_mps_compact_simulation = run_command(
+            quimb_perm_mps_compact_suite_dir,
+            ".py",
+            "-quimb-perm-mps-compact.txt",
+            ["python"],
+            quimb_perm_mps_compact_result_dir,
+            "",
+            ">",
+            tags[11],
+            opts,
+        )
+
         quimb_simulation = run_command(
             quimb_suite_dir,
             ".py",
@@ -687,7 +751,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
             quimb_result_dir,
             "",
             ">",
-            tags[8],
+            tags[12],
             opts,
         )
 
@@ -706,6 +770,10 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
                 qiskit_simulation,
                 qsim_simulation,
                 qtorch_simulation,
+                quimb_mps_dense_simulation,
+                quimb_mps_compact_simulation,
+                quimb_perm_mps_dense_simulation,
+                quimb_perm_mps_compact_simulation,
                 quimb_simulation,
                 fillvalue="",
             ):
@@ -857,6 +925,10 @@ def run_graph_mode(opts: GraphConfig) -> None:
             "qiskit-simulation",
             "qsim-simulation",
             "qtorch-simulation",
+            "quimb-mps-dense-simulation",
+            "quimb-mps-compact-simulation",
+            "quimb-perm-mps-dense-simulation",
+            "quimb-perm-mps-compact-simulation",
             "quimb-simulation",
             "iso-to-perpl",
             "perpl-to-fgg",
@@ -943,6 +1015,10 @@ def _plot_build_fig1_series(primary_variant: str) -> List[Tuple[str, str, str]]:
         ("Qiskit", "{name}-avg:qiskit-simulation", "tab:green"),
         ("qsim", "{name}-avg:qsim-simulation", "tab:blue"),
         ("qTorch", "{name}-avg:qtorch-simulation-full", "tab:purple"),
+        ("quimb MPS (dense)", "{name}-avg:quimb-mps-dense-simulation", "tab:cyan"),
+        ("quimb MPS (compact)", "{name}-avg:quimb-mps-compact-simulation", "tab:pink"),
+        ("quimb PermMPS (dense)", "{name}-avg:quimb-perm-mps-dense-simulation", "tab:brown"),
+        ("quimb PermMPS (compact)", "{name}-avg:quimb-perm-mps-compact-simulation", "tab:gray"),
         ("quimb", "{name}-avg:quimb-simulation", "tab:olive"),
     ]
 
@@ -964,6 +1040,10 @@ PLOT_VARIANT_METRICS = [
     "qiskit-simulation",
     "qsim-simulation",
     "qtorch-simulation",
+    "quimb-mps-dense-simulation",
+    "quimb-mps-compact-simulation",
+    "quimb-perm-mps-dense-simulation",
+    "quimb-perm-mps-compact-simulation",
     "quimb-simulation",
 ]
 
@@ -971,6 +1051,10 @@ PLOT_AVERAGE_METRICS = [
     "qiskit-simulation",
     "qsim-simulation",
     "qtorch-simulation",
+    "quimb-mps-dense-simulation",
+    "quimb-mps-compact-simulation",
+    "quimb-perm-mps-dense-simulation",
+    "quimb-perm-mps-compact-simulation",
     "quimb-simulation",
     "iso-to-perpl",
     "perpl-to-fgg",
