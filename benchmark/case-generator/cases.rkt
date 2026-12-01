@@ -24,8 +24,9 @@
 (define (gen-cirq-case tag gen-spec f in-size out-size)
   (to-cirq (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size))))
 
-(define (gen-quimb-case tag gen-spec f in-size out-size)
-  (to-quimb (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size))))
+(define ((gen-quimb-case circuit output) tag gen-spec f in-size out-size)
+  (parameterize ((quimb-variant (cons circuit output)))
+    (to-quimb (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size)))))
 
 (define (count-case tag gen-spec f in-size out-size)
   (count-gates (gen-spec f in-size out-size)))
@@ -36,7 +37,11 @@
         (qiskit . ,gen-qiskit-case)
         (qtorch . ,gen-qasm-case)
         (qsim   . ,gen-cirq-case)
-        (quimb  . ,gen-quimb-case))))
+        (quimb-mps-dense . ,(gen-quimb-case 'circuit-mps 'dense))
+        (quimb-mps-compact . ,(gen-quimb-case 'circuit-mps 'compact))
+        (quimb-perm-mps-dense . ,(gen-quimb-case 'circuit-perm-mps 'dense))
+        (quimb-perm-mps-compact . ,(gen-quimb-case 'circuit-perm-mps 'compact))
+        (quimb  . ,(gen-quimb-case 'circuit 'dense)))))
 
 ;;; Oracles
 (define (not n)
@@ -635,7 +640,11 @@
   (parameterize [(supported-simulators `((iso    . ,gen-iso-case)
                                          (qiskit . ,gen-qiskit-case)
                                          (qsim   . ,gen-cirq-case)
-                                         (quimb  . ,gen-quimb-case)))]
+                                         (quimb-mps-dense . ,(gen-quimb-case 'circuit-mps 'dense))
+                                         (quimb-mps-compact . ,(gen-quimb-case 'circuit-mps 'compact))
+                                         (quimb-perm-mps-dense . ,(gen-quimb-case 'circuit-perm-mps 'dense))
+                                         (quimb-perm-mps-compact . ,(gen-quimb-case 'circuit-perm-mps 'compact))
+                                         (quimb  . ,(gen-quimb-case 'circuit 'dense))))]
     (gen-simon-big-matrix-case 'simon (range 1 5) gen-benchmarks)))
 (define (simon-decompose-case gen-benchmarks)
   (gen-simon-decompose-case 'simon-decompose (range 1 4) gen-benchmarks))

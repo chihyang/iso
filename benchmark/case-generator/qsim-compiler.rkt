@@ -14,10 +14,17 @@
          to-qiskit to-qiskit/port
          to-qasm to-qasm/port
          to-quimb to-quimb/port
-         to-cirq to-cirq/port)
+         to-cirq to-cirq/port
+         threads-number
+         quimb-variant)
 
-(define (threads-number)
-  (inexact->exact (ceiling (/ (processor-count) 2))))
+(define threads-number
+  (make-parameter (inexact->exact (ceiling (/ (processor-count) 2)))))
+
+;;; Variant of quimb circuit variant: circuit | circuit-mps | circuit-perm-mps
+;;; Variant of quimb output variant: dense | compact
+(define quimb-variant
+  (make-parameter '(circuit . dense)))
 
 ;;; Spec of the case generator:
 ;;; Prog      ::= Main
@@ -1866,14 +1873,15 @@ import qsimcirq")
 !pip install quimb autoray cotengra
 \"\"\"
 
-import numpy as np
-import quimb as qu
-import quimb.tensor as qtn
 import os
 
 os.environ[\"MKL_NUM_THREADS\"] = \"~a\"
 os.environ[\"OMP_NUM_THREADS\"] = \"~a\"
-os.environ[\"NUMBA_NUM_THREADS\"] = \"~a\""
+os.environ[\"NUMBA_NUM_THREADS\"] = \"~a\"
+
+import numpy as np
+import quimb as qu
+import quimb.tensor as qtn"
    (threads-number)
    (threads-number)
    (threads-number)))
@@ -1985,16 +1993,34 @@ os.environ[\"NUMBA_NUM_THREADS\"] = \"~a\""
      (error 'generate-qasm-scirc "Quimb doesn't support ISO circuit!"))))
 
 (define (generate-quimb-execution/port port circ-name qbits)
-  (generate-lines*/port
-   port
-   (format "quimb_results = ~a.to_dense(simplify_sequence='ADCRS', optimize='auto-hq', dtype='complex64')" circ-name)
-   (format "print(quimb_results)")))
+  (match (quimb-variant)
+    (`(circuit . ,_)
+     (generate-lines*/port
+      port
+      (format "quimb_results = ~a.to_dense(simplify_sequence='ADCRS', optimize='auto-hq', dtype='complex128')"
+              circ-name)
+      (format "print(quimb_results)")))
+    (`(,_ . dense)
+     (generate-lines*/port
+      port
+      (format "quimb_results = ~a.psi.to_dense()" circ-name)
+      "print(quimb_results)"))
+    (`(,_ . compact)
+     (generate-lines*/port
+      port
+      (format "print(~a.psi)" circ-name)))))
+
+(define (generate-quimb-circ-variant/port port variant name size)
+  (match variant
+    ('circuit (generate-lines*/port port (format "~a = qtn.Circuit(~a, dtype='complex128')" name size) "\n"))
+    ('circuit-mps (generate-lines*/port port (format "~a = qtn.CircuitMPS(~a, cutoff=0.0, max_bond=None, dtype='complex128')" name size) "\n"))
+    ('circuit-perm-mps (generate-lines*/port port (format "~a = qtn.CircuitPermMPS(~a, cutoff=0.0, max_bond=None, dtype='complex128')" name size) "\n"))))
 
 (define (generate-quimb-main/port port gate initials)
   (let* ((name (generate-quimb-name (gensym (gate-name gate))))
          (size (gate-size gate))
          (qbits (gensym 'q)))
-    (generate-lines*/port port (format "~a = qtn.Circuit(~a)" name size) "\n")
+    (generate-quimb-circ-variant/port port (car (quimb-variant)) name size)
     (generate-quimb-initialize/port port name qbits size initials)
     (generate-quimb-main-spec/port port name gate qbits)
     (generate-quimb-execution/port port name qbits)))
