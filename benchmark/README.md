@@ -134,36 +134,44 @@ For each variant, the algorithms in [Run a full benchmark](#run-a-full-benchmark
 For each algorithm of a variant, after the simulation is finished, a CSV file will be generated and put into the specified folder (See [below](#benchmark-cli-command-line-arguments)).
 This CSV has the following columns.
 
-| Column name                                 | Meaning                                                                   |
-|---------------------------------------------|---------------------------------------------------------------------------|
-| `{algorithm}-{variant}:iso-to-perpl`        | The compilation time from ISO to PERPL                                    |
-| `{algorithm}-{variant}:perpl-to-fgg`        | The compilation time from PERPL to FGG                                    |
-| `{algorithm}-{variant}:iso-simulation`      | The solver run time from the FGG compiled through PERPL                   |
-| `{algorithm}-{variant}:iso-to-fgg`          | The compilation time from ISO to FGG                                      |
-| `{algorithm}-{variant}:iso-fgg-simulation`  | The solver run time from the FGG compiled from ISO                        |
-| `{algorithm}-{variant}:qiskit-simulation`   | The Qiskit simulation time                                                |
-| `{algorithm}-{variant}:qsim-simulation`     | The qsim simulation time                                                  |
-| `{algorithm}-{variant}:qtorch-simulation`   | The qTorch simulation time                                                |
-| `{algorithm}-{variant}:quimb-simulation`    | The quimb simulation time                                                 |
+|Column name                                              |Meaning                                                                                                   |
+|---------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+|`{algorithm}-{variant}:iso-to-perpl`                     |The compilation time from ISO to PERPL                                                                    |
+|`{algorithm}-{variant}:perpl-to-fgg`                     |The compilation time from PERPL to FGG                                                                    |
+|`{algorithm}-{variant}:iso-simulation`                   |The solver run time from the FGG compiled through PERPL                                                   |
+|`{algorithm}-{variant}:iso-to-fgg`                       |The compilation time from ISO to FGG                                                                      |
+|`{algorithm}-{variant}:iso-fgg-simulation`               |The solver run time from the FGG compiled from ISO                                                        |
+|`{algorithm}-{variant}:qiskit-simulation`                |The Qiskit simulation time                                                                                |
+|`{algorithm}-{variant}:qsim-simulation`                  |The qsim simulation time                                                                                  |
+|`{algorithm}-{variant}:qtorch-simulation`                |The qTorch simulation time                                                                                |
+|`{algorithm}-{variant}:quimb-mps-dense-simulation`       |The Quimb `CircuitMPS` simulation time, including dense state-vector materialization                      |
+|`{algorithm}-{variant}:quimb-mps-compact-simulation`     |The Quimb `CircuitMPS` simulation time with compact MPS output                                            |
+|`{algorithm}-{variant}:quimb-perm-mps-dense-simulation`  |The Quimb `CircuitPermMPS` simulation time, including logically ordered dense state-vector materialization|
+|`{algorithm}-{variant}:quimb-perm-mps-compact-simulation`|The Quimb `CircuitPermMPS` simulation time with compact tensor-network output                             |
+|`{algorithm}-{variant}:quimb-simulation`                 |The quimb simulation time                                                                                 |
 
 After all variants are performed, multiple CSV files for one algorithm are merged together.
-In a full `run`, Qiskit, qsim, qTorch, and quimb are only executed once.
+In a full `run`, Qiskit, qsim, qTorch, and all five Quimb configurations are only executed once.
 All columns listed above will be added.
 In addition, the following columns will be added.
 
-| Column name                                 | Meaning                                                                   |
-|---------------------------------------------|---------------------------------------------------------------------------|
-| `{algorithm}-{variant}:iso-perpl-fgg-total` | The simulation plus compilation time from ISO to FGG through PERPL        |
-| `{algorithm}-{variant}:iso-fgg-total`       | The simulation plus compilation time from ISO to FGG                      |
-| `{algorithm}-avg:iso-to-perpl`              | The average compilation time from ISO to PERPL                            |
-| `{algorithm}-avg:perpl-to-fgg`              | The average compilation time from PERPL to FGG                            |
-| `{algorithm}-avg:iso-to-fgg`                | The average compilation time from ISO to FGG                              |
-| `{algorithm}-avg:iso-perpl-fgg`             | The average compilation time from ISO to FGG through PERPL                |
-| `{algorithm}-avg:qiskit-simulation`         | The Qiskit simulation time                                                |
-| `{algorithm}-avg:qsim-simulation`           | The qsim simulation time                                                  |
-| `{algorithm}-avg:qtorch-simulation`         | The qTorch simulation time                                                |
-| `{algorithm}-avg:qtorch-simulation-full`    | The qTorch simulation time multiplied by the number of basis states       |
-| `{algorithm}-avg:quimb-simulation`          | The quimb simulation time                                                 |
+|Column name                                        |Meaning                                                            |
+|---------------------------------------------------|-------------------------------------------------------------------|
+|`{algorithm}-{variant}:iso-perpl-fgg-total`        |The simulation plus compilation time from ISO to FGG through PERPL |
+|`{algorithm}-{variant}:iso-fgg-total`              |The simulation plus compilation time from ISO to FGG               |
+|`{algorithm}-avg:iso-to-perpl`                     |The average compilation time from ISO to PERPL                     |
+|`{algorithm}-avg:perpl-to-fgg`                     |The average compilation time from PERPL to FGG                     |
+|`{algorithm}-avg:iso-to-fgg`                       |The average compilation time from ISO to FGG                       |
+|`{algorithm}-avg:iso-perpl-fgg`                    |The average compilation time from ISO to FGG through PERPL         |
+|`{algorithm}-avg:qiskit-simulation`                |The Qiskit simulation time                                         |
+|`{algorithm}-avg:qsim-simulation`                  |The qsim simulation time                                           |
+|`{algorithm}-avg:qtorch-simulation`                |The qTorch simulation time                                         |
+|`{algorithm}-avg:qtorch-simulation-full`           |The qTorch simulation time multiplied by the number of basis states|
+|`{algorithm}-avg:quimb-mps-dense-simulation`       |The Quimb `CircuitMPS` simulation time with dense output           |
+|`{algorithm}-avg:quimb-mps-compact-simulation`     |The Quimb `CircuitMPS` simulation time with compact output         |
+|`{algorithm}-avg:quimb-perm-mps-dense-simulation`  |The Quimb `CircuitPermMPS` simulation time with dense output       |
+|`{algorithm}-avg:quimb-perm-mps-compact-simulation`|The Quimb `CircuitPermMPS` simulation time with compact output     |
+|`{algorithm}-avg:quimb-simulation`                 |The quimb simulation time                                          |
 
 Where `{algorithm}` can be one of the following:
 
@@ -204,7 +212,7 @@ For now, the following metadata for each algorithm is supported:
 
 After aggregating data, the scripts will also generate two series of plots.
 
-In the first series, each subplot compares the simulation performance for one FGG variant, Qiskit, qsim, and qTorch.
+In the first series, each subplot compares the simulation performance for one FGG variant, Qiskit, qsim, qTorch, the original dense-output Quimb configuration, and the four Quimb MPS configurations.
 If the `--variants` option of the `benchmark_cli.py` is not set through the command line and `allein_opt` variant is performed, `allein_opt` will be used in this series of plots.
 Otherwise, the first performed variant will be put into this series of graphs.
 (See the options `--variants` and `--primary_variant` for the benchmark CLI below.)
@@ -231,6 +239,7 @@ The following tools are included:
 * [Qiskit](https://www.ibm.com/quantum/qiskit) 1.1.1
 * [qsim](https://github.com/quantumlib/qsim) 0.22.0
 * [qTorch](https://github.com/aspuru-guzik-group/qtorch), commit ID: d564ae6
+* [Quimb](https://github.com/jcmgray/quimb) 1.14.0
 * [Racket](https://blog.racket-lang.org/2026/02/racket-v9-1.html) 9.1
 
 # Benchmark CLI command line arguments
