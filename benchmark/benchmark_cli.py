@@ -614,6 +614,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         "-iso-marginal.txt",
         ["python", str(fgg_root / "bin" / "sum_product.py")],
         iso_result_dir,
+        "--marginal",
         "-d",
         ">",
         tags[2],
