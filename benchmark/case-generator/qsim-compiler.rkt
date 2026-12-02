@@ -16,13 +16,23 @@
          to-quimb to-quimb/port
          to-cirq to-cirq/port
          threads-number
+         qiskit-variant
+         qsim-variant
          quimb-variant)
 
 (define threads-number
   (make-parameter (inexact->exact (ceiling (/ (processor-count) 2)))))
 
-;;; Variant of quimb circuit variant: circuit | circuit-mps | circuit-perm-mps
-;;; Variant of quimb output variant: dense | compact
+;;; Variant of Qiskit output: marginal | dense
+(define qiskit-variant
+  (make-parameter 'dense))
+
+;;; Variant of qsim output: marginal | dense
+(define qsim-variant
+  (make-parameter 'dense))
+
+;;; Variant of quimb circuit: circuit | circuit-mps | circuit-perm-mps
+;;; Variant of quimb output: dense | compact | marginal
 (define quimb-variant
   (make-parameter '(circuit . dense)))
 
@@ -1110,8 +1120,18 @@ from qiskit_aer import Aer, AerSimulator"))
              final)
      (format "result = job.result()")
      (format "print(f'execution time: {result.time_taken}')")
-     (format "state = result.get_statevector().reverse_qargs()")
-     (format "print(state)"))))
+     (match (qiskit-variant)
+       ('marginal
+        (generate-lines*
+         "state = result.get_statevector()"
+         (format "qiskit_marginals = np.zeros((~a, 2), dtype='float64')" size)
+         (format "for i in range(~a):" size)
+         "    qiskit_marginals[i] = state.probabilities(qargs=[i])"
+         "print(qiskit_marginals)"))
+       ('dense
+        (generate-lines*
+         "state = result.get_statevector().reverse_qargs()"
+         "print(state)"))))))
 
 (define (generate-qiskit-prog prog)
   (match prog
@@ -1223,8 +1243,18 @@ from qiskit_aer import Aer, AerSimulator"))
              final)
      (format "result = job.result()")
      (format "print(f'execution time: {result.time_taken}')")
-     (format "state = result.get_statevector().reverse_qargs()")
-     (format "print(state)"))))
+     (match (qiskit-variant)
+       ('marginal
+        (generate-lines*
+         "state = result.get_statevector()"
+         (format "qiskit_marginals = np.zeros((~a, 2), dtype='float64')" size)
+         (format "for i in range(~a):" size)
+         "    qiskit_marginals[i] = state.probabilities(qargs=[i])"
+         "print(qiskit_marginals)"))
+       ('dense
+        (generate-lines*
+         "state = result.get_statevector().reverse_qargs()"
+         "print(state)"))))))
 
 (define (generate-qiskit-prog/port port prog)
   (match prog
@@ -1683,9 +1713,20 @@ import qsimcirq")
 (define (generate-cirq-execution circ-name qbits)
   (generate-lines*
    (format "qsim_options = qsimcirq.QSimOptions(cpu_threads=~a)" (threads-number))
-   (format "qsim_simulator = qsimcirq.QSimSimulator(qsim_options=qsim_options)")
+   "qsim_simulator = qsimcirq.QSimSimulator(qsim_options=qsim_options)"
    (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
-   (format "print(qsim_results)")))
+   (match (qsim-variant)
+     ('marginal
+      (generate-lines*
+       (format "qsim_probabilities = np.abs(qsim_results.final_state_vector.reshape((2,) * len(~a)))" qbits)
+       "np.square(qsim_probabilities, out=qsim_probabilities)"
+       (format "qsim_marginals = np.zeros((len(~a), 2), dtype='float64')" qbits)
+       (format "qsim_indices = list(range(len(~a)))" qbits)
+       (format "for i in range(len(~a)):" qbits)
+       "    qsim_marginals[i] = np.einsum(qsim_probabilities, qsim_indices, [i], dtype='float64')"
+       "print(qsim_marginals)"))
+     ('dense
+      "print(qsim_results)"))))
 
 (define (generate-cirq-main gate initials)
   (let* ((name (generate-cirq-name (gensym (gate-name gate))))
@@ -1801,9 +1842,20 @@ import qsimcirq")
   (generate-lines*/port
    port
    (format "qsim_options = qsimcirq.QSimOptions(cpu_threads=~a)" (threads-number))
-   (format "qsim_simulator = qsimcirq.QSimSimulator(qsim_options=qsim_options)")
+   "qsim_simulator = qsimcirq.QSimSimulator(qsim_options=qsim_options)"
    (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
-   (format "print(qsim_results)")))
+   (match (qsim-variant)
+     ('marginal
+      (generate-lines*
+       (format "qsim_probabilities = np.abs(qsim_results.final_state_vector.reshape((2,) * len(~a)))" qbits)
+       "np.square(qsim_probabilities, out=qsim_probabilities)"
+       (format "qsim_marginals = np.zeros((len(~a), 2), dtype='float64')" qbits)
+       (format "qsim_indices = list(range(len(~a)))" qbits)
+       (format "for i in range(len(~a)):" qbits)
+       "    qsim_marginals[i] = np.einsum(qsim_probabilities, qsim_indices, [i], dtype='float64')"
+       "print(qsim_marginals)"))
+     ('dense
+      "print(qsim_results)"))))
 
 (define (generate-cirq-main-spec/port port circ-name gate qbits)
   (match gate
@@ -1992,8 +2044,15 @@ import quimb.tensor as qtn"
     ((scircuit _ _ _)
      (error 'generate-qasm-scirc "Quimb doesn't support ISO circuit!"))))
 
-(define (generate-quimb-execution/port port circ-name qbits)
+(define (generate-quimb-execution/port port circ-name size)
   (match (quimb-variant)
+    (`(,_ . marginal)
+     (generate-lines*/port
+      port
+      (format "quimb_results = np.zeros((~a, 2), dtype='float64')" size)
+      (format "for i in range(~a):" size)
+      (format "    quimb_results[i] = ~a.compute_marginal([i], dtype='float64')" circ-name)
+      "print(quimb_results)"))
     (`(circuit . ,_)
      (generate-lines*/port
       port
@@ -2023,7 +2082,7 @@ import quimb.tensor as qtn"
     (generate-quimb-circ-variant/port port (car (quimb-variant)) name size)
     (generate-quimb-initialize/port port name qbits size initials)
     (generate-quimb-main-spec/port port name gate qbits)
-    (generate-quimb-execution/port port name qbits)))
+    (generate-quimb-execution/port port name size)))
 
 (define (generate-quimb-prog/port port prog)
   (match prog

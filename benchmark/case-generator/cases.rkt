@@ -13,16 +13,18 @@
 (define (gen-iso-case tag gen-spec f in-size out-size)
   (to-iso (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.iso" tag in-size out-size))))
 
-(define (gen-qiskit-case tag gen-spec f in-size out-size)
-  (to-qiskit (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size))))
+(define ((gen-qiskit-case output) tag gen-spec f in-size out-size)
+  (parameterize ((qiskit-variant output))
+    (to-qiskit (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size)))))
 
 (define (gen-qasm-case tag gen-spec f in-size out-size)
   (to-qasm (gen-spec f in-size out-size)
            (path->string
             (build-path (working-directory) (format "~a-~a-~a" tag in-size out-size)))))
 
-(define (gen-cirq-case tag gen-spec f in-size out-size)
-  (to-cirq (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size))))
+(define ((gen-cirq-case output) tag gen-spec f in-size out-size)
+  (parameterize ((qsim-variant output))
+    (to-cirq (gen-spec f in-size out-size) (build-path (working-directory) (format "~a-~a-~a.py" tag in-size out-size)))))
 
 (define ((gen-quimb-case circuit output) tag gen-spec f in-size out-size)
   (parameterize ((quimb-variant (cons circuit output)))
@@ -33,15 +35,13 @@
 
 (define supported-simulators
   (make-parameter
-      `((iso    . ,gen-iso-case)
-        (qiskit . ,gen-qiskit-case)
+      `((iso-marginal    . ,gen-iso-case)
+        (qiskit-marginal . ,(gen-qiskit-case 'marginal))
         (qtorch . ,gen-qasm-case)
-        (qsim   . ,gen-cirq-case)
-        (quimb-mps-dense . ,(gen-quimb-case 'circuit-mps 'dense))
-        (quimb-mps-compact . ,(gen-quimb-case 'circuit-mps 'compact))
-        (quimb-perm-mps-dense . ,(gen-quimb-case 'circuit-perm-mps 'dense))
-        (quimb-perm-mps-compact . ,(gen-quimb-case 'circuit-perm-mps 'compact))
-        (quimb  . ,(gen-quimb-case 'circuit 'dense)))))
+        (qsim-marginal   . ,(gen-cirq-case 'marginal))
+        (quimb-mps-marginal . ,(gen-quimb-case 'circuit-mps 'marginal))
+        (quimb-perm-mps-marginal . ,(gen-quimb-case 'circuit-perm-mps 'marginal))
+        (quimb-marginal  . ,(gen-quimb-case 'circuit 'marginal)))))
 
 ;;; Oracles
 (define (not n)
@@ -637,14 +637,12 @@
 (define (simon-case gen-benchmarks)
   (parameterize [(supported-simulators `((qtorch . ,gen-qasm-case)))]
     (gen-simon-big-matrix-case 'simon (range 1 2) gen-benchmarks))
-  (parameterize [(supported-simulators `((iso    . ,gen-iso-case)
-                                         (qiskit . ,gen-qiskit-case)
-                                         (qsim   . ,gen-cirq-case)
-                                         (quimb-mps-dense . ,(gen-quimb-case 'circuit-mps 'dense))
-                                         (quimb-mps-compact . ,(gen-quimb-case 'circuit-mps 'compact))
-                                         (quimb-perm-mps-dense . ,(gen-quimb-case 'circuit-perm-mps 'dense))
-                                         (quimb-perm-mps-compact . ,(gen-quimb-case 'circuit-perm-mps 'compact))
-                                         (quimb  . ,(gen-quimb-case 'circuit 'dense))))]
+  (parameterize [(supported-simulators `((iso-marginal    . ,gen-iso-case)
+                                         (qiskit-marginal . ,(gen-qiskit-case 'marginal))
+                                         (qsim-marginal   . ,(gen-cirq-case 'marginal))
+                                         (quimb-mps-marginal . ,(gen-quimb-case 'circuit-mps 'marginal))
+                                         (quimb-perm-mps-marginal . ,(gen-quimb-case 'circuit-perm-mps 'marginal))
+                                         (quimb-marginal  . ,(gen-quimb-case 'circuit 'marginal))))]
     (gen-simon-big-matrix-case 'simon (range 1 5) gen-benchmarks)))
 (define (simon-decompose-case gen-benchmarks)
   (gen-simon-decompose-case 'simon-decompose (range 1 4) gen-benchmarks))
