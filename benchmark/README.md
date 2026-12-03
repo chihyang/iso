@@ -124,30 +124,30 @@ and a PDF figure file:
 The benchmark is organized as *variants*.
 Each variant corresponds to an optimization level of [fggs](https://github.com/chihyang/fggs/tree/oopsla_benchmark).
 Right now, there are four optimization levels:
-* `no_opt_marginal`
-* `id_detect_marginal`
-* `ein_opt_marginal`
-* `allein_opt_marginal`
+* `no_opt_amplitude`
+* `id_detect_amplitude`
+* `ein_opt_amplitude`
+* `allein_opt_amplitude`
 
 For each variant, the benchmark runs the algorithms listed in [Run a full benchmark](#run-a-full-benchmark).
 
 For each algorithm of a variant, after the simulation is finished, a CSV file will be generated and put into the specified folder (See [below](#benchmark-cli-command-line-arguments)).
-The generated simulator suites are stored in the `iso-marginal`, `qiskit-marginal`, `qsim-marginal`, `quimb-marginal`, `quimb-mps-marginal`, and `quimb-perm-mps-marginal` subdirectories.
+The generated simulator suites are stored in the `iso-amplitude`, `qiskit-amplitude`, `qsim-amplitude`, `quimb-amplitude`, `quimb-mps-amplitude`, and `quimb-perm-mps-amplitude` subdirectories.
 This CSV has the following columns.
 
 |Column name                                              |Meaning                                                                                                   |
 |---------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
 |`{algorithm}-{variant}:iso-to-perpl`                     |The compilation time from ISO to PERPL                                                                    |
 |`{algorithm}-{variant}:perpl-to-fgg`                     |The compilation time from PERPL to FGG                                                                    |
-|`{algorithm}-{variant}:iso-marginal-simulation`          |The marginal-distribution solver run time from the FGG compiled through PERPL                             |
+|`{algorithm}-{variant}:iso-amplitude-simulation`         |The selected-amplitude solver run time from the FGG compiled through PERPL                                |
 |`{algorithm}-{variant}:iso-to-fgg`                       |The compilation time from ISO to FGG                                                                      |
-|`{algorithm}-{variant}:iso-marginal-fgg-simulation`      |The marginal-distribution solver run time from the FGG compiled from ISO                                  |
-|`{algorithm}-{variant}:qiskit-marginal-simulation`       |The Qiskit simulation and marginal-distribution computation time                                         |
-|`{algorithm}-{variant}:qsim-marginal-simulation`         |The qsim simulation and marginal-distribution computation time                                           |
+|`{algorithm}-{variant}:iso-amplitude-fgg-simulation`     |The selected-amplitude solver run time from the FGG compiled from ISO                                     |
+|`{algorithm}-{variant}:qiskit-amplitude-simulation`      |The Qiskit simulation and selected-amplitude computation time                                             |
+|`{algorithm}-{variant}:qsim-amplitude-simulation`        |The qsim simulation and selected-amplitude computation time                                               |
 |`{algorithm}-{variant}:qtorch-simulation`                |The qTorch simulation time                                                                                |
-|`{algorithm}-{variant}:quimb-mps-marginal-simulation`    |The Quimb `CircuitMPS` simulation and marginal-distribution computation time                              |
-|`{algorithm}-{variant}:quimb-perm-mps-marginal-simulation`|The Quimb `CircuitPermMPS` simulation and marginal-distribution computation time                         |
-|`{algorithm}-{variant}:quimb-marginal-simulation`        |The Quimb `Circuit` simulation and marginal-distribution computation time                                 |
+|`{algorithm}-{variant}:quimb-mps-amplitude-simulation`   |The Quimb `CircuitMPS` simulation and selected-amplitude computation time                                 |
+|`{algorithm}-{variant}:quimb-perm-mps-amplitude-simulation`|The Quimb `CircuitPermMPS` simulation and selected-amplitude computation time                            |
+|`{algorithm}-{variant}:quimb-amplitude-simulation`       |The Quimb `Circuit` simulation and selected-amplitude computation time                                    |
 
 After all variants are performed, multiple CSV files for one algorithm are merged together.
 In a full `run`, Qiskit, qsim, qTorch, and all three Quimb configurations are only executed once.
@@ -156,19 +156,19 @@ In addition, the following columns will be added.
 
 |Column name                                        |Meaning                                                            |
 |---------------------------------------------------|-------------------------------------------------------------------|
-|`{algorithm}-{variant}:iso-marginal-perpl-fgg-total`|The simulation plus compilation time from ISO to FGG through PERPL|
-|`{algorithm}-{variant}:iso-marginal-fgg-total`      |The simulation plus compilation time from ISO to FGG              |
+|`{algorithm}-{variant}:iso-amplitude-perpl-fgg-total`|The simulation plus compilation time from ISO to FGG through PERPL|
+|`{algorithm}-{variant}:iso-amplitude-fgg-total`      |The simulation plus compilation time from ISO to FGG              |
 |`{algorithm}-avg:iso-to-perpl`                     |The average compilation time from ISO to PERPL                     |
 |`{algorithm}-avg:perpl-to-fgg`                     |The average compilation time from PERPL to FGG                     |
 |`{algorithm}-avg:iso-to-fgg`                       |The average compilation time from ISO to FGG                       |
 |`{algorithm}-avg:iso-perpl-fgg`                    |The average compilation time from ISO to FGG through PERPL         |
-|`{algorithm}-avg:qiskit-marginal-simulation`       |The Qiskit simulation and marginal computation time                |
-|`{algorithm}-avg:qsim-marginal-simulation`         |The qsim simulation and marginal computation time                  |
+|`{algorithm}-avg:qiskit-amplitude-simulation`      |The Qiskit simulation and selected-amplitude computation time      |
+|`{algorithm}-avg:qsim-amplitude-simulation`        |The qsim simulation and selected-amplitude computation time        |
 |`{algorithm}-avg:qtorch-simulation`                |The qTorch simulation time                                         |
 |`{algorithm}-avg:qtorch-simulation-full`           |The qTorch simulation time multiplied by the number of basis states|
-|`{algorithm}-avg:quimb-mps-marginal-simulation`    |The Quimb `CircuitMPS` simulation and marginal computation time    |
-|`{algorithm}-avg:quimb-perm-mps-marginal-simulation`|The Quimb `CircuitPermMPS` simulation and marginal computation time|
-|`{algorithm}-avg:quimb-marginal-simulation`        |The Quimb `Circuit` simulation and marginal computation time       |
+|`{algorithm}-avg:quimb-mps-amplitude-simulation`   |The Quimb `CircuitMPS` simulation and selected-amplitude computation time|
+|`{algorithm}-avg:quimb-perm-mps-amplitude-simulation`|The Quimb `CircuitPermMPS` simulation and selected-amplitude computation time|
+|`{algorithm}-avg:quimb-amplitude-simulation`       |The Quimb `Circuit` simulation and selected-amplitude computation time|
 
 Where `{algorithm}` can be one of the following:
 
@@ -192,10 +192,10 @@ Where `{algorithm}` can be one of the following:
 
 and `{variant}` can be one of the following:
 
-* `no_opt_marginal`
-* `id_detect_marginal`
-* `ein_opt_marginal`
-* `allein_opt_marginal`
+* `no_opt_amplitude`
+* `id_detect_amplitude`
+* `ein_opt_amplitude`
+* `allein_opt_amplitude`
 
 If a metadata table is provided, columns from that table will also be added to the aggregated CSV.
 For now, the following metadata for each algorithm is supported:
@@ -210,8 +210,8 @@ For now, the following metadata for each algorithm is supported:
 After aggregating data, the scripts will also generate two series of plots.
 
 In the first series, each subplot compares the simulation performance for one FGG variant, Qiskit, qsim, qTorch, Quimb `Circuit`, Quimb `CircuitMPS`, and Quimb `CircuitPermMPS`.
-All simulators except qTorch produce the marginal distribution of each individual qubit, for a total of twice the qubit count probabilities.
-If the `--variants` option of the `benchmark_cli.py` is not set through the command line and `allein_opt_marginal` is performed, `allein_opt_marginal` will be used in this series of plots.
+All simulators except qTorch produce \(\min(2^n, 128)\) amplitudes at evenly spaced basis-state indices. The case generator precomputes and embeds the same ordered bitstrings in every simulator program; when \(2^n \leq 128\), this is the entire state vector.
+If the `--variants` option of the `benchmark_cli.py` is not set through the command line and `allein_opt_amplitude` is performed, `allein_opt_amplitude` will be used in this series of plots.
 Otherwise, the first performed variant will be put into this series of graphs.
 (See the options `--variants` and `--primary_variant` for the benchmark CLI below.)
 
@@ -303,8 +303,8 @@ benchmark_cli.py run [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIANTS [
   If `iso`, `perpl`, or `fggs` doesn't exist, report an error and exit.
   If `/{root}/iso/{prefix}-{variant}` already exists and there are existing CSV files in these folders, they will be renamed to `*.csv.old` to avoid interference with the current execution.
 * `--prefix {prefix}`: Prefix for generated benchmark directories (default: `benchmark-latest`).
-* `--variants {variant} ...`: Optimization variants (default: `['no_opt_marginal', 'id_detect_marginal', 'ein_opt_marginal', 'allein_opt_marginal']`).
-* `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_marginal` if it is in `--variants`, otherwise default to the first option passed to `--variants`. (default: `allein_opt_marginal`)
+* `--variants {variant} ...`: Optimization variants (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
+* `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_amplitude` if it is in `--variants`, otherwise default to the first option passed to `--variants`. (default: `allein_opt_amplitude`)
 *  `--case_limit {case_limit}`: Limit case count for each algorithm.
    Zero means no limit (default: 0).
 *  `-d`, `--dry_run`: Print commands without executing (default: `False`).
@@ -325,10 +325,10 @@ benchmark_cli.py run [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIANTS [
 
 ### <a id="generate-example" />Examples
 
-* Generate a directory `/workspace/iso/benchmark-latest-ein_opt_marginal` that contains all supported algorithms.
+* Generate a directory `/workspace/iso/benchmark-latest-ein_opt_amplitude` that contains all supported algorithms.
 
 ``` shell
-python benchmark_cli.py generate --variants ein_opt_marginal
+python benchmark_cli.py generate --variants ein_opt_amplitude
 ```
 ### Usage
 
@@ -342,7 +342,7 @@ benchmark_cli.py generate [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIA
 * `--root {root}`: Workspace root that contains `iso`, `perpl`, and `fggs` repositories (default: `/workspace`).
   All generated benchmark programs will be put into `/{root}/iso`, and the folders are named as `/{root}/iso/{prefix}-{variant}`.
 * `--prefix {prefix}`: Prefix for generated benchmark directories (default: `benchmark-latest`).
-* `--variants {variant} ...`: Optimization variants (default: `['no_opt_marginal', 'id_detect_marginal', 'ein_opt_marginal', 'allein_opt_marginal']`).
+* `--variants {variant} ...`: Optimization variants (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
 * `-d`, `--dry_run`: Print commands without executing (default: `False`).
 
 ## `bench` mode
@@ -354,14 +354,14 @@ You can run the following command to run that benchmark.
 
 ``` shell
 python benchmark_cli.py bench \
-    --benchmark_root /workspace/iso/benchmark-latest-ein_opt_marginal \
-    --csv_path /workspace/iso/benchmark-latest-ein_opt_marginal \
+    --benchmark_root /workspace/iso/benchmark-latest-ein_opt_amplitude \
+    --csv_path /workspace/iso/benchmark-latest-ein_opt_amplitude \
     --case_limit 3 \
-    --tag ein_opt_marginal \
+    --tag ein_opt_amplitude \
     --experiments grover qft
 ```
 
-After all simulations are performed, a file named as `/workspace/iso/benchmark-latest-ein_opt_marginal/qft-ein_opt_marginal-{current-date-time}.csv` will be generated.
+After all simulations are performed, a file named as `/workspace/iso/benchmark-latest-ein_opt_amplitude/qft-ein_opt_amplitude-{current-date-time}.csv` will be generated.
 
 ### Usage
 
@@ -382,7 +382,7 @@ benchmark_cli.py bench [-h] --benchmark_root BENCHMARK_ROOT --csv_path CSV_PATH
 * `-d`, `--dry_run`: Print commands without executing (default: `False`).
 * `-t {minutes}`, `--time_limit {minutes}`: Time limit per command in minutes (default: `5`).
 * `-m {gigabytes}`, `--memory_limit {gigabytes}`: Memory limit per command in GB (default: `95%` of the total memory of the machine).
-* `--tag {tag}`: Tag used in benchmark CSV headers, which is supposed to be one of `allein_opt_marginal`, `ein_opt_marginal`, `id_detect_marginal`, and `no_opt_marginal`.
+* `--tag {tag}`: Tag used in benchmark CSV headers, which is supposed to be one of `allein_opt_amplitude`, `ein_opt_amplitude`, `id_detect_amplitude`, and `no_opt_amplitude`.
   But it is not enforced.
   You can also use different tags from the recommended ones.
 * `--log {log_path}`: Base log name (default: log).
@@ -403,8 +403,8 @@ You can run the following command to generate the benchmark result figure.
 python benchmark_cli.py graph \
     --prefix benchmark-latest \
     --search_root /workspace/iso/ \
-    --variants ein_opt_marginal \
-    --primary_variant ein_opt_marginal \
+    --variants ein_opt_amplitude \
+    --primary_variant ein_opt_amplitude \
     -o /benchmark/result/small/ \
     --meta_path benchmark-meta-data/ \
     --experiments qft
@@ -430,8 +430,8 @@ benchmark_cli.py graph [-h] --prefix PREFIX
 * `-o {output_path}`, `--output_path {output_path}`: Graph CSV output directory (default: `.`).
 * `--meta_path {metadata_csv_path}`: Optional directory with extra metadata CSV files (default: `benchmark-meta-data`).
 * `--search_root {search_root}`: Directory whose children are searched (default: `.`).
-* `--variants {variant} ...`: Optimization variants (default: `['no_opt_marginal', 'id_detect_marginal', 'ein_opt_marginal', 'allein_opt_marginal']`).
-* `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_marginal` if it is in `--variants`, otherwise default to the first option passed to `--variants` (default: `allein_opt_marginal`).
+* `--variants {variant} ...`: Optimization variants (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
+* `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_amplitude` if it is in `--variants`, otherwise default to the first option passed to `--variants` (default: `allein_opt_amplitude`).
 * `--figure_name {figure_name}`: Benchmark PDF output name.
   The PDF will be put into `--output_path`. (default: `benchmark.pdf`).
 * `--experiments {experiment} ...`: Algorithm simulation data to aggregate.
@@ -450,8 +450,8 @@ You can redraw the benchmark figure without rerunning or aggregating the benchma
 ``` shell
 python benchmark_cli.py plot \
     --data_path /benchmark/result/small/ \
-    --variants ein_opt_marginal \
-    --primary_variant ein_opt_marginal \
+    --variants ein_opt_amplitude \
+    --primary_variant ein_opt_amplitude \
     --figure_name benchmark-replotted.pdf \
     --experiments qft
 ```
@@ -473,8 +473,8 @@ benchmark_cli.py plot [-h] [-d DATA_PATH]
 
 * `-h`, `--help`: Show this help message and exit.
 * `-d {data_path}`, `--data_path {data_path}`: Directory containing aggregated benchmark CSV files (default: `.`).
-* `--variants {variant} ...`: Optimization variants whose columns must be present and plotted (default: `['no_opt_marginal', 'id_detect_marginal', 'ein_opt_marginal', 'allein_opt_marginal']`).
-* `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_marginal` if it is in `--variants`, otherwise default to the first option passed to `--variants` (default: `allein_opt_marginal`).
+* `--variants {variant} ...`: Optimization variants whose columns must be present and plotted (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
+* `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_amplitude` if it is in `--variants`, otherwise default to the first option passed to `--variants` (default: `allein_opt_amplitude`).
 * `--figure_name {figure_name}`: Benchmark PDF output name. Relative paths are put under `--data_path` (default: `benchmark.pdf`).
 * `--experiments {experiment} ...`: Aggregated experiment CSV files to plot. By default, all CSV files directly under `--data_path` are plotted.
 * `--exclude_experiments {exclude_experiment} ...`: Aggregated experiment CSV files not to plot.
