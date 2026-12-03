@@ -34,8 +34,8 @@ from typing import Any, Dict, List, NoReturn, Optional, Sequence, TextIO, Tuple,
 
 
 logger = logging.getLogger(__name__)
-default_variants = ["no_opt_marginal", "id_detect_marginal", "ein_opt_marginal", "allein_opt_marginal"]
-default_primary_variant = "allein_opt_marginal"
+default_variants = ["no_opt_amplitude", "id_detect_amplitude", "ein_opt_amplitude", "allein_opt_amplitude"]
+default_primary_variant = "allein_opt_amplitude"
 
 @dataclass
 class BenchmarkRunnerConfig:
@@ -546,25 +546,25 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     fgg_root = perpl_root / "fggs"
 
     suite_root = benchmark_root / suite_name
-    iso_suite_dir = suite_root / "iso-marginal"
-    qiskit_suite_dir = suite_root / "qiskit-marginal"
-    qsim_suite_dir = suite_root / "qsim-marginal"
+    iso_suite_dir = suite_root / "iso-amplitude"
+    qiskit_suite_dir = suite_root / "qiskit-amplitude"
+    qsim_suite_dir = suite_root / "qsim-amplitude"
     qtorch_suite_dir = suite_root / "qtorch"
-    quimb_mps_suite_dir = suite_root / "quimb-mps-marginal"
-    quimb_perm_mps_suite_dir = suite_root / "quimb-perm-mps-marginal"
-    quimb_suite_dir = suite_root / "quimb-marginal"
+    quimb_mps_suite_dir = suite_root / "quimb-mps-amplitude"
+    quimb_perm_mps_suite_dir = suite_root / "quimb-perm-mps-amplitude"
+    quimb_suite_dir = suite_root / "quimb-amplitude"
 
     ppl_dir = suite_root / "ppl"
     json_dir = suite_root / "json"
-    iso_result_dir = suite_root / "iso-marginal-text"
-    qiskit_result_dir = suite_root / "qiskit-marginal-text"
+    iso_result_dir = suite_root / "iso-amplitude-text"
+    qiskit_result_dir = suite_root / "qiskit-amplitude-text"
     iso_fgg_dir = suite_root / "iso-fgg"
-    iso_fgg_result_dir = suite_root / "iso-fgg-marginal-text"
-    qsim_result_dir = suite_root / "qsim-marginal-text"
+    iso_fgg_result_dir = suite_root / "iso-fgg-amplitude-text"
+    qsim_result_dir = suite_root / "qsim-amplitude-text"
     qtorch_result_dir = suite_root / "qtorch-text"
-    quimb_mps_result_dir = suite_root / "quimb-mps-marginal-text"
-    quimb_perm_mps_result_dir = suite_root / "quimb-perm-mps-marginal-text"
-    quimb_result_dir = suite_root / "quimb-marginal-text"
+    quimb_mps_result_dir = suite_root / "quimb-mps-amplitude-text"
+    quimb_perm_mps_result_dir = suite_root / "quimb-perm-mps-amplitude-text"
+    quimb_result_dir = suite_root / "quimb-amplitude-text"
 
     tqdm.write(f"Running benchmark {suite_name}")
     logger.info("Running benchmark %s", suite_name)
@@ -573,15 +573,15 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     tags = [
         f"{row_tag}:iso-to-perpl",
         f"{row_tag}:perpl-to-fgg",
-        f"{row_tag}:iso-marginal-simulation",
+        f"{row_tag}:iso-amplitude-simulation",
         f"{row_tag}:iso-to-fgg",
-        f"{row_tag}:iso-marginal-fgg-simulation",
-        f"{row_tag}:qiskit-marginal-simulation",
-        f"{row_tag}:qsim-marginal-simulation",
+        f"{row_tag}:iso-amplitude-fgg-simulation",
+        f"{row_tag}:qiskit-amplitude-simulation",
+        f"{row_tag}:qsim-amplitude-simulation",
         f"{row_tag}:qtorch-simulation",
-        f"{row_tag}:quimb-mps-marginal-simulation",
-        f"{row_tag}:quimb-perm-mps-marginal-simulation",
-        f"{row_tag}:quimb-marginal-simulation",
+        f"{row_tag}:quimb-mps-amplitude-simulation",
+        f"{row_tag}:quimb-perm-mps-amplitude-simulation",
+        f"{row_tag}:quimb-amplitude-simulation",
     ]
 
     iso_to_perpl = run_command(
@@ -611,8 +611,8 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     iso_simulation = run_command(
         json_dir,
         ".json",
-        "-iso-marginal.txt",
-        ["python", str(fgg_root / "bin" / "sum_product.py"), "--marginal"],
+        "-iso-amplitude.txt",
+        ["python", str(fgg_root / "bin" / "sum_product.py"), "--amplitude"],
         iso_result_dir,
         "-d",
         ">",
@@ -635,7 +635,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
     iso_fgg_simulation = run_command(
         iso_fgg_dir,
         ".json",
-        "-iso-marginal.txt",
+        "-iso-amplitude.txt",
         ["python", str(fgg_root / "bin" / "sum_product.py")],
         iso_fgg_result_dir,
         "-d",
@@ -654,7 +654,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         qiskit_simulation = run_command(
             qiskit_suite_dir,
             ".py",
-            "-qiskit-marginal.txt",
+            "-qiskit-amplitude.txt",
             ["python"],
             qiskit_result_dir,
             "",
@@ -666,7 +666,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         qsim_simulation = run_command(
             qsim_suite_dir,
             ".py",
-            "-qsim-marginal.txt",
+            "-qsim-amplitude.txt",
             ["python"],
             qsim_result_dir,
             "",
@@ -690,7 +690,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         quimb_mps_simulation = run_command(
             quimb_mps_suite_dir,
             ".py",
-            "-quimb-mps-marginal.txt",
+            "-quimb-mps-amplitude.txt",
             ["python"],
             quimb_mps_result_dir,
             "",
@@ -702,7 +702,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         quimb_perm_mps_simulation = run_command(
             quimb_perm_mps_suite_dir,
             ".py",
-            "-quimb-perm-mps-marginal.txt",
+            "-quimb-perm-mps-amplitude.txt",
             ["python"],
             quimb_perm_mps_result_dir,
             "",
@@ -714,7 +714,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         quimb_simulation = run_command(
             quimb_suite_dir,
             ".py",
-            "-quimb-marginal.txt",
+            "-quimb-amplitude.txt",
             ["python"],
             quimb_result_dir,
             "",
@@ -888,12 +888,12 @@ def run_graph_mode(opts: GraphConfig) -> None:
             searched_csv_file_pairs.append((csv_file, raw_data_dir / relative_path))
 
         avg_cols = [
-            "qiskit-marginal-simulation",
-            "qsim-marginal-simulation",
+            "qiskit-amplitude-simulation",
+            "qsim-amplitude-simulation",
             "qtorch-simulation",
-            "quimb-mps-marginal-simulation",
-            "quimb-perm-mps-marginal-simulation",
-            "quimb-marginal-simulation",
+            "quimb-mps-amplitude-simulation",
+            "quimb-perm-mps-amplitude-simulation",
+            "quimb-amplitude-simulation",
             "iso-to-perpl",
             "perpl-to-fgg",
             "iso-to-fgg",
@@ -907,14 +907,14 @@ def run_graph_mode(opts: GraphConfig) -> None:
         ]
         for variant in opts.variants:
             add_cols.append([
-                f"{tag}-{variant}:iso-marginal-perpl-fgg-total",
-                f"{tag}-{variant}:iso-marginal-simulation",
+                f"{tag}-{variant}:iso-amplitude-perpl-fgg-total",
+                f"{tag}-{variant}:iso-amplitude-simulation",
                 f"{tag}-{variant}:iso-to-perpl",
                 f"{tag}-{variant}:perpl-to-fgg"
             ])
             add_cols.append([
-                f"{tag}-{variant}:iso-marginal-fgg-total",
-                f"{tag}-{variant}:iso-marginal-fgg-simulation",
+                f"{tag}-{variant}:iso-amplitude-fgg-total",
+                f"{tag}-{variant}:iso-amplitude-fgg-simulation",
                 f"{tag}-{variant}:iso-to-fgg"
             ])
 
@@ -974,14 +974,14 @@ def _generate_plot_title_overrides(experiments: Sequence[str]) -> Dict[str, str]
 
 def _plot_build_fig1_series(primary_variant: str) -> List[Tuple[str, str, str]]:
     return [
-        (f"FGG simulation ({primary_variant})", f"{{name}}-{primary_variant}:iso-marginal-fgg-total", "tab:red"),
-        (f"FGG simulation through PERPL ({primary_variant})", f"{{name}}-{primary_variant}:iso-marginal-perpl-fgg-total", "tab:orange"),
-        ("Qiskit", "{name}-avg:qiskit-marginal-simulation", "tab:green"),
-        ("qsim", "{name}-avg:qsim-marginal-simulation", "tab:blue"),
+        (f"FGG simulation ({primary_variant})", f"{{name}}-{primary_variant}:iso-amplitude-fgg-total", "tab:red"),
+        (f"FGG simulation through PERPL ({primary_variant})", f"{{name}}-{primary_variant}:iso-amplitude-perpl-fgg-total", "tab:orange"),
+        ("Qiskit", "{name}-avg:qiskit-amplitude-simulation", "tab:green"),
+        ("qsim", "{name}-avg:qsim-amplitude-simulation", "tab:blue"),
         ("qTorch", "{name}-avg:qtorch-simulation-full", "tab:purple"),
-        ("quimb MPS", "{name}-avg:quimb-mps-marginal-simulation", "tab:cyan"),
-        ("quimb PermMPS", "{name}-avg:quimb-perm-mps-marginal-simulation", "tab:brown"),
-        ("quimb", "{name}-avg:quimb-marginal-simulation", "tab:olive"),
+        ("quimb MPS", "{name}-avg:quimb-mps-amplitude-simulation", "tab:cyan"),
+        ("quimb PermMPS", "{name}-avg:quimb-perm-mps-amplitude-simulation", "tab:brown"),
+        ("quimb", "{name}-avg:quimb-amplitude-simulation", "tab:olive"),
     ]
 
 PLOT_VARIANT_COLOR_PAIRS: List[Tuple[str, str]] = [
@@ -996,24 +996,24 @@ PLOT_VARIANT_COLOR_PAIRS: List[Tuple[str, str]] = [
 PLOT_VARIANT_METRICS = [
     "iso-to-perpl",
     "perpl-to-fgg",
-    "iso-marginal-simulation",
+    "iso-amplitude-simulation",
     "iso-to-fgg",
-    "iso-marginal-fgg-simulation",
-    "qiskit-marginal-simulation",
-    "qsim-marginal-simulation",
+    "iso-amplitude-fgg-simulation",
+    "qiskit-amplitude-simulation",
+    "qsim-amplitude-simulation",
     "qtorch-simulation",
-    "quimb-mps-marginal-simulation",
-    "quimb-perm-mps-marginal-simulation",
-    "quimb-marginal-simulation",
+    "quimb-mps-amplitude-simulation",
+    "quimb-perm-mps-amplitude-simulation",
+    "quimb-amplitude-simulation",
 ]
 
 PLOT_AVERAGE_METRICS = [
-    "qiskit-marginal-simulation",
-    "qsim-marginal-simulation",
+    "qiskit-amplitude-simulation",
+    "qsim-amplitude-simulation",
     "qtorch-simulation",
-    "quimb-mps-marginal-simulation",
-    "quimb-perm-mps-marginal-simulation",
-    "quimb-marginal-simulation",
+    "quimb-mps-amplitude-simulation",
+    "quimb-perm-mps-amplitude-simulation",
+    "quimb-amplitude-simulation",
     "iso-to-perpl",
     "perpl-to-fgg",
     "iso-to-fgg",
@@ -1022,8 +1022,8 @@ PLOT_AVERAGE_METRICS = [
 ]
 
 PLOT_VARIANT_TOTAL_METRICS = [
-    "iso-marginal-perpl-fgg-total",
-    "iso-marginal-fgg-total",
+    "iso-amplitude-perpl-fgg-total",
+    "iso-amplitude-fgg-total",
 ]
 
 
@@ -1073,8 +1073,8 @@ def _plot_build_fig2_series(variants: Sequence[str]) -> List[Tuple[str, str, str
 
     for idx, variant in enumerate(variants):
         solver_color, pipeline_color = PLOT_VARIANT_COLOR_PAIRS[idx % len(PLOT_VARIANT_COLOR_PAIRS)]
-        series.append((f"FGG solver: {variant}", f"{{name}}-{variant}:iso-marginal-fgg-simulation", solver_color))
-        series.append((f"PERPL pipeline: {variant}", f"{{name}}-{variant}:iso-marginal-simulation", pipeline_color))
+        series.append((f"FGG solver: {variant}", f"{{name}}-{variant}:iso-amplitude-fgg-simulation", solver_color))
+        series.append((f"PERPL pipeline: {variant}", f"{{name}}-{variant}:iso-amplitude-simulation", pipeline_color))
 
     series.append(("Compile ISO->FGG", "{name}-avg:iso-to-fgg", "tab:pink"))
     series.append(("Compile via PERPL", "{name}-avg:iso-perpl-fgg", "tab:brown"))
