@@ -66,6 +66,7 @@ class IncrementalBenchmarkConfig:
     step: int
     time_limit: float
     memory_limit: float
+    qtorch_repetitions: int
     dry_run: bool
 
 
@@ -148,6 +149,8 @@ def validate_config(config: IncrementalBenchmarkConfig) -> ToolPaths:
         fail("--time_limit must be > 0")
     if config.memory_limit <= 0:
         fail("--memory_limit must be > 0")
+    if config.qtorch_repetitions <= 0:
+        fail("--qtorch_repetitions must be > 0")
     if not config.experiments:
         fail("--experiments cannot be empty")
     if len(set(config.experiments)) != len(config.experiments):
@@ -354,6 +357,7 @@ def benchmark_one_amplitude(
     config: IncrementalBenchmarkConfig,
     tools: ToolPaths,
     inactive_metrics: set[str],
+    qtorch_average: Optional[float],
 ) -> Dict[str, Union[str, int, float]]:
     paths = select_case_paths(amplitude_number, experiment, config)
     result_paths = [
@@ -413,10 +417,11 @@ def benchmark_one_amplitude(
     )
     run("qiskit-amplitude-simulation", [sys.executable, paths.qiskit], paths.qiskit_text)
     run("qsim-amplitude-simulation", [sys.executable, paths.qsim], paths.qsim_text)
-    qtorch_succeeded = run("qtorch-simulation", [tools.qtorch, paths.qtorch], paths.qtorch_text)
-    if qtorch_succeeded:
-        row["qtorch-simulation-full"] = float(row["qtorch-simulation"]) * amplitude_number
+    if qtorch_average is not None:
+        row["qtorch-simulation"] = qtorch_average
+        row["qtorch-simulation-full"] = qtorch_average * amplitude_number
     else:
+        row["qtorch-simulation"] = ""
         row["qtorch-simulation-full"] = ""
     run("quimb-mps-amplitude-simulation", [sys.executable, paths.quimb_mps], paths.quimb_mps_text)
     run(
@@ -426,6 +431,35 @@ def benchmark_one_amplitude(
     )
     run("quimb-amplitude-simulation", [sys.executable, paths.quimb], paths.quimb_text)
     return row
+
+
+def benchmark_qtorch(
+    experiment: str,
+    config: IncrementalBenchmarkConfig,
+    tools: ToolPaths,
+) -> Optional[float]:
+    paths = select_case_paths(config.start, experiment, config)
+    logging.info(
+        "Benchmark qTorch experiment=%s, repetitions=%d",
+        experiment,
+        config.qtorch_repetitions,
+    )
+    elapsed_times: List[float] = []
+    for repetition in range(1, config.qtorch_repetitions + 1):
+        metric = f"qtorch-simulation ({repetition}/{config.qtorch_repetitions})"
+        result = run_timed_command(metric, [tools.qtorch, paths.qtorch], paths.qtorch_text, config)
+        if not result.succeeded:
+            logging.error(
+                "qTorch failed for experiment=%s on repetition %d/%d",
+                experiment,
+                repetition,
+                config.qtorch_repetitions,
+            )
+            return None
+        elapsed_times.append(result.elapsed)
+    average = sum(elapsed_times) / len(elapsed_times)
+    logging.info("qTorch experiment=%s, average=%.6f seconds", experiment, average)
+    return average
 
 
 def backup_existing_output(path: Path) -> None:
@@ -529,6 +563,7 @@ def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
         data_paths.append(data_path)
         backup_existing_output(data_path)
         inactive_metrics: set[str] = set()
+        qtorch_average = benchmark_qtorch(experiment, config, tools)
         with data_path.open("w", newline="") as output:
             writer = csv.DictWriter(output, fieldnames=fields)
             writer.writeheader()
@@ -540,7 +575,12 @@ def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
             ):
                 logging.info("Benchmark experiment=%s amplitudes=%d", experiment, amplitude_number)
                 row = benchmark_one_amplitude(
-                    amplitude_number, experiment, config, tools, inactive_metrics
+                    amplitude_number,
+                    experiment,
+                    config,
+                    tools,
+                    inactive_metrics,
+                    qtorch_average,
                 )
                 writer.writerow(row)
                 output.flush()
@@ -595,6 +635,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="<gigabytes>",
         help="Memory limit per command in GB",
     )
+    parser.add_argument(
+        "--qtorch_repetitions",
+        type=int,
+        default=10,
+        metavar="<number>",
+        help="Number of qTorch runs to average once per experiment",
+    )
     parser.add_argument("-d", "--dry_run", action="store_true", help="Print generation commands without running them")
     return parser
 
@@ -614,6 +661,7 @@ def main() -> None:
         step=args.step,
         time_limit=args.time_limit,
         memory_limit=args.memory_limit,
+        qtorch_repetitions=args.qtorch_repetitions,
         dry_run=args.dry_run,
     )
     tools = validate_config(config)
