@@ -210,7 +210,7 @@ For now, the following metadata for each algorithm is supported:
 After aggregating data, the scripts will also generate two series of plots.
 
 In the first series, each subplot compares the simulation performance for one FGG variant, Qiskit, qsim, qTorch, Quimb `Circuit`, Quimb `CircuitMPS`, and Quimb `CircuitPermMPS`.
-All simulators except qTorch produce \(\min(2^n, 128)\) amplitudes at evenly spaced basis-state indices. The case generator precomputes and embeds the same ordered bitstrings in every simulator program; when \(2^n \leq 128\), this is the entire state vector.
+All simulators except qTorch produce \(\min(2^n, K)\) amplitudes at evenly spaced basis-state indices, where \(K\) is set by `--amplitude` and defaults to 128. The case generator precomputes and embeds the same ordered bitstrings in every simulator program; when \(2^n \leq K\), this is the entire state vector.
 If the `--variants` option of the `benchmark_cli.py` is not set through the command line and `allein_opt_amplitude` is performed, `allein_opt_amplitude` will be used in this series of plots.
 Otherwise, the first performed variant will be put into this series of graphs.
 (See the options `--variants` and `--primary_variant` for the benchmark CLI below.)
@@ -289,7 +289,7 @@ python /benchmark/benchmark_cli.py run \
 ``` shell
 benchmark_cli.py run [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIANTS [VARIANTS ...]]
     [--primary_variant PRIMARY_VARIANT]
-    [--case_limit CASE_LIMIT] [-d] [-t <minutes>] [-m <gigabytes>] [--log LOG_PATH] [-o OUTPUT_PATH]
+    [--case_limit CASE_LIMIT] [--amplitude <number>] [-d] [-t <minutes>] [-m <gigabytes>] [--log LOG_PATH] [-o OUTPUT_PATH]
     [--meta_path METADATA_CSV_PATH]
     [--figure_name FIGURE_NAME] [--experiments EXPERIMENTS [EXPERIMENTS ...]]
     [--exclude_experiments EXCLUDE_EXPERIMENTS [EXCLUDE_EXPERIMENTS ...]]
@@ -305,6 +305,7 @@ benchmark_cli.py run [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIANTS [
 * `--prefix {prefix}`: Prefix for generated benchmark directories (default: `benchmark-latest`).
 * `--variants {variant} ...`: Optimization variants (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
 * `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_amplitude` if it is in `--variants`, otherwise default to the first option passed to `--variants`. (default: `allein_opt_amplitude`)
+* `--amplitude {number}`: Maximum number of selected amplitudes to compute (default: `128`).
 *  `--case_limit {case_limit}`: Limit case count for each algorithm.
    Zero means no limit (default: 0).
 *  `-d`, `--dry_run`: Print commands without executing (default: `False`).
@@ -333,7 +334,7 @@ python benchmark_cli.py generate --variants ein_opt_amplitude
 ### Usage
 
 ``` shell
-benchmark_cli.py generate [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIANTS [VARIANTS ...]] [-d]
+benchmark_cli.py generate [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIANTS [VARIANTS ...]] [--amplitude <number>] [-d]
 ```
 
 ### Options
@@ -343,6 +344,7 @@ benchmark_cli.py generate [-h] [--root ROOT] [--prefix PREFIX] [--variants VARIA
   All generated benchmark programs will be put into `/{root}/iso`, and the folders are named as `/{root}/iso/{prefix}-{variant}`.
 * `--prefix {prefix}`: Prefix for generated benchmark directories (default: `benchmark-latest`).
 * `--variants {variant} ...`: Optimization variants (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
+* `--amplitude {number}`: Maximum number of selected amplitudes to embed in each generated simulator program (default: `128`).
 * `-d`, `--dry_run`: Print commands without executing (default: `False`).
 
 ## `bench` mode
@@ -367,7 +369,7 @@ After all simulations are performed, a file named as `/workspace/iso/benchmark-l
 
 ``` shell
 benchmark_cli.py bench [-h] --benchmark_root BENCHMARK_ROOT --csv_path CSV_PATH
-    [--case_limit CASE_LIMIT] [-d] [-t <minutes>] [-m <gigabytes>]
+    [--case_limit CASE_LIMIT] [--amplitude <number>] [-d] [-t <minutes>] [-m <gigabytes>]
     [--tag TAG] [--log LOG_PATH] [--experiments EXPERIMENTS [EXPERIMENTS ...]]
     [--exclude_experiments EXCLUDE_EXPERIMENTS [EXCLUDE_EXPERIMENTS ...]]
 ```
@@ -379,6 +381,7 @@ benchmark_cli.py bench [-h] --benchmark_root BENCHMARK_ROOT --csv_path CSV_PATH
 * `--csv_path {csv_path}`: Output directory for benchmark CSV reports (required).
 * `--case_limit {case_limit}`: Limit case count for each algorithm.
    Zero means no limit (default: 0).
+* `--amplitude {number}`: Maximum number of selected amplitudes computed by the FGG solver. This must match the value used by `generate` (default: `128`).
 * `-d`, `--dry_run`: Print commands without executing (default: `False`).
 * `-t {minutes}`, `--time_limit {minutes}`: Time limit per command in minutes (default: `5`).
 * `-m {gigabytes}`, `--memory_limit {gigabytes}`: Memory limit per command in GB (default: `95%` of the total memory of the machine).
