@@ -1769,6 +1769,8 @@ import qsimcirq")
                 (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
        (format "qsim_results = qsim_simulator.compute_amplitudes(program=~a, bitstrings=qbit_strings, qubit_order=~a)"
                circ-name qbits)
+       "if len(qsim_results) != len(qbit_strings):"
+       "    raise RuntimeError(f'qsim returned {len(qsim_results)} amplitudes; expected {len(qbit_strings)}')"
        "print(qsim_results)"))
      ('marginal
       (generate-lines*
@@ -1908,6 +1910,8 @@ import qsimcirq")
                 (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
        (format "qsim_results = qsim_simulator.compute_amplitudes(program=~a, bitstrings=qbit_strings, qubit_order=~a)"
                circ-name qbits)
+       "if len(qsim_results) != len(qbit_strings):"
+       "    raise RuntimeError(f'qsim returned {len(qsim_results)} amplitudes; expected {len(qbit_strings)}')"
        "print(qsim_results)"))
      ('marginal
       (generate-lines*
