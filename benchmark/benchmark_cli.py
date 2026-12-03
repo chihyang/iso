@@ -36,6 +36,7 @@ from typing import Any, Dict, List, NoReturn, Optional, Sequence, TextIO, Tuple,
 logger = logging.getLogger(__name__)
 default_variants = ["no_opt_amplitude", "id_detect_amplitude", "ein_opt_amplitude", "allein_opt_amplitude"]
 default_primary_variant = "allein_opt_amplitude"
+default_amplitude_number = 128
 
 @dataclass
 class BenchmarkRunnerConfig:
@@ -44,6 +45,7 @@ class BenchmarkRunnerConfig:
     case_limit: int = 0
     time_limit: float = 5
     memory_limit: float = 0.0
+    amplitude_number: int = default_amplitude_number
     dry_run: bool = False
     tag: str = ""
     log_path: str = "log"
@@ -80,6 +82,7 @@ class GenerateConfig:
     root: str = "/workspace"
     prefix: str = "benchmark-latest"
     variants: List[str] = field(default_factory=lambda: default_variants)
+    amplitude_number: int = default_amplitude_number
     experiments: Optional[List[str]] = None
     dry_run: bool = False
 
@@ -92,6 +95,7 @@ class RunBenchmarkConfig:
     case_limit: int = 0
     time_limit: float = 5
     memory_limit: float = 0.0
+    amplitude_number: int = default_amplitude_number
     dry_run: bool = False
     log_path: str = "log"
     metadata_csv_path: str = "benchmark-meta-data"
@@ -279,6 +283,11 @@ def validate_numeric_limits(case_limit: int, time_limit: float, memory_limit: fl
         fail("--memory_limit must be > 0")
 
 
+def validate_amplitude_number(amplitude_number: int) -> None:
+    if amplitude_number <= 0:
+        fail("--amplitude must be > 0")
+
+
 def validate_generate_config(opts: GenerateConfig) -> None:
     root = Path(opts.root).resolve()
     iso_dir = root / "iso"
@@ -295,6 +304,7 @@ def validate_generate_config(opts: GenerateConfig) -> None:
         fail(f"Racket generator script not found: {cases_script}")
     if not opts.prefix:
         fail("--prefix cannot be empty")
+    validate_amplitude_number(opts.amplitude_number)
 
     if shutil.which("racket") is None:
         fail("'racket' not found in PATH")
@@ -316,6 +326,7 @@ def validate_bench_config(opts: BenchmarkRunnerConfig) -> None:
     validate_experiments(opts.experiments)
     validate_exclude_experiments(opts.exclude_experiments)
     validate_numeric_limits(opts.case_limit, opts.time_limit, opts.memory_limit)
+    validate_amplitude_number(opts.amplitude_number)
 
     iso_root = benchmark_root.parent
     workspace_root = iso_root.parent
@@ -404,6 +415,7 @@ def validate_run_config(opts: RunBenchmarkConfig) -> None:
     validate_experiments(opts.experiments)
     validate_exclude_experiments(opts.exclude_experiments)
     validate_numeric_limits(opts.case_limit, opts.time_limit, opts.memory_limit)
+    validate_amplitude_number(opts.amplitude_number)
 
     if not opts.figure_name:
         fail("--figure_name cannot be empty")
@@ -418,6 +430,7 @@ def validate_run_config(opts: RunBenchmarkConfig) -> None:
         GenerateConfig(root=opts.root,
                        prefix=opts.prefix,
                        variants=opts.variants,
+                       amplitude_number=opts.amplitude_number,
                        experiments=opts.experiments,
                        dry_run=opts.dry_run)
     )
@@ -612,7 +625,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         json_dir,
         ".json",
         "-iso-amplitude.txt",
-        ["python", str(fgg_root / "bin" / "sum_product.py"), "--amplitude"],
+        ["python", str(fgg_root / "bin" / "sum_product.py"), "--amplitude", str(opts.amplitude_number)],
         iso_result_dir,
         "-d",
         ">",
@@ -636,7 +649,7 @@ def run_single_suite(suite_name: str, opts: BenchmarkRunnerConfig) -> None:
         iso_fgg_dir,
         ".json",
         "-iso-amplitude.txt",
-        ["python", str(fgg_root / "bin" / "sum_product.py")],
+        ["python", str(fgg_root / "bin" / "sum_product.py"), "--amplitude", str(opts.amplitude_number)],
         iso_fgg_result_dir,
         "-d",
         ">",
@@ -1284,7 +1297,9 @@ def run_generate_mode(opts: GenerateConfig) -> None:
         experiments = opts.experiments if opts.experiments else []
         experiments_opts = [s for e in experiments for s in ["++bench", e]]
         run_process(
-            ["racket", "benchmark/case-generator/cases.rkt", "-d", benchmark_dir_name] + experiments_opts,
+            ["racket", "benchmark/case-generator/cases.rkt",
+             "--amplitude", str(opts.amplitude_number),
+             "-d", benchmark_dir_name] + experiments_opts,
             cwd=iso_dir,
             dry_run=opts.dry_run,
         )
@@ -1307,6 +1322,7 @@ def run_full_mode(opts: RunBenchmarkConfig) -> None:
                 root=opts.root,
                 prefix=opts.prefix,
                 variants=[tag],
+                amplitude_number=opts.amplitude_number,
                 experiments=opts.experiments,
                 dry_run=opts.dry_run))
 
@@ -1317,6 +1333,7 @@ def run_full_mode(opts: RunBenchmarkConfig) -> None:
             case_limit=opts.case_limit,
             time_limit=opts.time_limit,
             memory_limit=opts.memory_limit,
+            amplitude_number=opts.amplitude_number,
             dry_run=opts.dry_run,
             tag=tag,
             log_path=os.path.join(opts.output_path, f"{opts.log_path}"),
@@ -1352,6 +1369,9 @@ def run_full_mode(opts: RunBenchmarkConfig) -> None:
 
 def add_common_run_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--case_limit", type=int, default=0, help="Limit case count. Zero means no limit")
+    parser.add_argument("--amplitude", dest="amplitude_number", type=int,
+                        default=default_amplitude_number, metavar="<number>",
+                        help="Maximum number of amplitudes to compute")
     parser.add_argument("-d", "--dry_run", action="store_true", help="Print commands without executing")
     parser.add_argument("-t", "--time_limit", type=float, default=5, metavar="<minutes>", help="Time limit per command in minutes")
     parser.add_argument("-m", "--memory_limit", type=float, default=get_safe_memory_limit(), metavar="<gigabytes>", help="Memory limit per command in GB")
@@ -1386,6 +1406,9 @@ def build_parser() -> argparse.ArgumentParser:
     generate_parser.add_argument("--root", default="/workspace", help="Workspace root that contains iso")
     generate_parser.add_argument("--prefix", default="benchmark-latest", help="Prefix for generated benchmark directories")
     generate_parser.add_argument("--variants", nargs="+", default=default_variants, help="Optimization variants")
+    generate_parser.add_argument("--amplitude", dest="amplitude_number", type=int,
+                                 default=default_amplitude_number, metavar="<number>",
+                                 help="Maximum number of amplitudes to compute")
     generate_parser.add_argument("--experiments", nargs="+", default=None, help="Experiment names to include")
     generate_parser.add_argument("-d", "--dry_run", action="store_true", help="Print commands without executing")
 
@@ -1446,6 +1469,7 @@ def main() -> None:
             case_limit=args.case_limit,
             time_limit=args.time_limit,
             memory_limit=args.memory_limit,
+            amplitude_number=args.amplitude_number,
             dry_run=args.dry_run,
             log_path=args.log_path,
             metadata_csv_path=args.metadata_csv_path,
@@ -1462,6 +1486,7 @@ def main() -> None:
             root=args.root,
             prefix=args.prefix,
             variants=args.variants,
+            amplitude_number=args.amplitude_number,
             experiments=args.experiments,
             dry_run=args.dry_run,
         )
@@ -1475,6 +1500,7 @@ def main() -> None:
             case_limit=args.case_limit,
             time_limit=args.time_limit,
             memory_limit=args.memory_limit,
+            amplitude_number=args.amplitude_number,
             dry_run=args.dry_run,
             tag=args.tag,
             log_path=args.log_path,
