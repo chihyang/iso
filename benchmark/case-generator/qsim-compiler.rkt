@@ -16,6 +16,7 @@
          to-quimb to-quimb/port
          to-cirq to-cirq/port
          threads-number
+         amplitude-default-case-number
          qiskit-variant
          qsim-variant
          quimb-variant)

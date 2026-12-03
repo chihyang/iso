@@ -712,6 +712,14 @@
 
 (command-line
  #:program "cases"
+ #:once-each
+ [("--amplitude")
+  number
+  "Maximum number of amplitudes to compute"
+  (let ((number (string->number number)))
+    (unless (exact-positive-integer? number)
+      (raise-user-error 'cases "--amplitude must be a positive integer"))
+    (amplitude-default-case-number number))]
  #:once-any
  [("-d" "--dest")
   dest "Target directory"
