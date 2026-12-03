@@ -7,4 +7,5 @@ python /benchmark/benchmark_cli.py run \
        --case_limit 5 \
        -o /benchmark/result/small \
        --meta_path /benchmark/benchmark-meta-data/ \
+       --amplitude 100 \
        --experiments qft
