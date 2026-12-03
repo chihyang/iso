@@ -30,7 +30,11 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
-from typing import Any, Dict, List, NoReturn, Optional, Sequence, TextIO, Tuple, cast
+from typing import Any, Callable, Dict, List, NoReturn, Optional, Sequence, TextIO, Tuple, Union, cast
+
+ColumnTransform = Callable[[float], float]
+MulColumnSource = Union[str, Tuple[str, ColumnTransform]]
+MulColumnSpec = List[MulColumnSource]
 
 
 logger = logging.getLogger(__name__)
@@ -62,6 +66,7 @@ class GraphConfig:
     search_root: str = "."
     variants: List[str] = field(default_factory=lambda: default_variants)
     primary_variant: Optional[str] = None
+    amplitude_number: int = default_amplitude_number
     figure_name: str = "benchmark.pdf"
     experiments: Optional[List[str]] = None
     exclude_experiments: Optional[List[str]] = None
@@ -368,6 +373,7 @@ def validate_graph_config(opts: GraphConfig) -> None:
 
     validate_variants(opts.variants)
     resolve_primary_variant(opts.variants, opts.primary_variant)
+    validate_amplitude_number(opts.amplitude_number)
     validate_experiments(opts.experiments)
     validate_exclude_experiments(opts.exclude_experiments)
     available_tags = get_subdirs_in_native_order(str(matches[0]))
@@ -850,7 +856,7 @@ def combine_graph(
     files: List[Path],
     avg_cols: List[str],
     add_cols: List[List[str]],
-    mul_cols: List[List[str]],
+    mul_cols: List[MulColumnSpec],
     meta_path: Optional[str],
     out_name: Path,
 ) -> None:
@@ -876,7 +882,17 @@ def combine_graph(
     for mul_col in mul_cols:
         dest = mul_col[0]
         src = mul_col[1:]
-        dataframe[dest] = (2.0 ** dataframe[src[1]].astype('float64')) * dataframe[src[0]]
+        for i, col in enumerate(src):
+            if i == 0:
+                if isinstance(col, tuple) and len(col) == 2:
+                    dataframe[dest] = dataframe[col[0]].map(col[1], na_action='ignore')
+                else:
+                    dataframe[dest] = dataframe[col].astype('float64')
+            else:
+                if isinstance(col, tuple) and len(col) == 2:
+                    dataframe[dest] = dataframe[dest] * dataframe[col[0]].map(col[1], na_action='ignore')
+                else:
+                    dataframe[dest] = dataframe[dest] * dataframe[col].astype('float64')
 
     create_dir_if_needed(str(out_name.parent))
     print(f"Write to {out_name}")
@@ -935,7 +951,7 @@ def run_graph_mode(opts: GraphConfig) -> None:
             [
                 f"{tag}-avg:qtorch-simulation-full",
                 f"{tag}-avg:qtorch-simulation",
-                "qubit-number"]
+                ("qubit-number", lambda v : min(opts.amplitude_number, 2 ** v))]
         ]
 
         combine_graph(
@@ -1359,6 +1375,7 @@ def run_full_mode(opts: RunBenchmarkConfig) -> None:
             search_root=iso_dir,
             variants=opts.variants,
             primary_variant=opts.primary_variant,
+            amplitude_number=opts.amplitude_number,
             figure_name=opts.figure_name,
             experiments=opts.experiments,
             exclude_experiments=opts.exclude_experiments,
@@ -1435,6 +1452,9 @@ def build_parser() -> argparse.ArgumentParser:
                               help=f"Variant used by figure 1 optimized lines, default to {default_primary_variant}"
                               " if it is in --variants,"
                               "otherwise default to the first option in --variants.")
+    graph_parser.add_argument("--amplitude", dest="amplitude_number", type=int,
+                              default=default_amplitude_number, metavar="<number>",
+                              help="Maximum number of amplitudes to compute")
     graph_parser.add_argument("--figure_name", type=str, default="benchmark.pdf",
                               help="Benchmark PDF output name. The PDF will be put into --output_path.")
     graph_parser.add_argument("--experiments", nargs="+", default=None, help="Experiment names to include")
@@ -1518,6 +1538,7 @@ def main() -> None:
             search_root=args.search_root,
             variants=args.variants,
             primary_variant=args.primary_variant,
+            amplitude_number=args.amplitude_number,
             figure_name=args.figure_name,
             experiments=args.experiments,
             exclude_experiments=args.exclude_experiments,

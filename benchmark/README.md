@@ -421,6 +421,7 @@ In the folder `/benchmark/result/small`, a CSV file `qft.csv` and a PDF `benchma
 benchmark_cli.py graph [-h] --prefix PREFIX
     [-o OUTPUT_PATH] [--meta_path METADATA_CSV_PATH] [--search_root SEARCH_ROOT]
     [--variants VARIANTS [VARIANTS ...]] [--primary_variant PRIMARY_VARIANT]
+    [--amplitude <number>]
     [--figure_name FIGURE_NAME]
     [--experiments EXPERIMENTS [EXPERIMENTS ...]]
     [--exclude_experiments EXCLUDE_EXPERIMENTS [EXCLUDE_EXPERIMENTS ...]]
@@ -435,6 +436,7 @@ benchmark_cli.py graph [-h] --prefix PREFIX
 * `--search_root {search_root}`: Directory whose children are searched (default: `.`).
 * `--variants {variant} ...`: Optimization variants (default: `['no_opt_amplitude', 'id_detect_amplitude', 'ein_opt_amplitude', 'allein_opt_amplitude']`).
 * `--primary_variant {primary_variant}`: FGG optimization variant used by series 1, default to `allein_opt_amplitude` if it is in `--variants`, otherwise default to the first option passed to `--variants` (default: `allein_opt_amplitude`).
+* `--amplitude {number}`: Maximum number of selected amplitudes used to scale the qTorch per-amplitude timing (default: `128`). This must match the value used by `run` or `bench`.
 * `--figure_name {figure_name}`: Benchmark PDF output name.
   The PDF will be put into `--output_path`. (default: `benchmark.pdf`).
 * `--experiments {experiment} ...`: Algorithm simulation data to aggregate.
