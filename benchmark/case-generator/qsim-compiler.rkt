@@ -23,16 +23,22 @@
 (define threads-number
   (make-parameter (inexact->exact (ceiling (/ (processor-count) 2)))))
 
-;;; Variant of Qiskit output: marginal | dense
+(define amplitude-default-case-number
+  (make-parameter 128))
+
+(define (amplitude-case-number size number)
+  (min (expt 2 size) number))
+
+;;; Variant of Qiskit output: marginal | dense | amplitude
 (define qiskit-variant
   (make-parameter 'dense))
 
-;;; Variant of qsim output: marginal | dense
+;;; Variant of qsim output: marginal | dense | amplitude
 (define qsim-variant
   (make-parameter 'dense))
 
 ;;; Variant of quimb circuit: circuit | circuit-mps | circuit-perm-mps
-;;; Variant of quimb output: dense | compact | marginal
+;;; Variant of quimb output: dense | compact | marginal | amplitude
 (define quimb-variant
   (make-parameter '(circuit . dense)))
 
@@ -284,6 +290,12 @@
 
 (define (make-qbits-str size val)
   (~r val #:base 2 #:min-width size #:pad-string "0"))
+
+(define (make-qbits-strs size number)
+  (let* ((state-number (expt 2 size))
+         (number (min state-number number)))
+    (for/list ((i (in-range number)))
+      (make-qbits-str size (quotient (* i state-number) number)))))
 
 ;;; Decompose a permutation into a series of one or two permutations
 ;;; Each two permutations will become a swap
@@ -1027,6 +1039,13 @@ from qiskit_aer import Aer, AerSimulator"))
             (list->string
              (filter char-numeric? (string->list (number->string deg)))))))
 
+(define (generate-qiskit-qbits-strs qbits-strs)
+  (join
+   (map (λ (qbits-str)
+          (format "'~a'" (list->string (reverse (string->list qbits-str)))))
+        qbits-strs)
+   ", "))
+
 (define (generate-qiskit-builtin name)
   (match name
     ('hadamard
@@ -1113,6 +1132,13 @@ from qiskit_aer import Aer, AerSimulator"))
      (format "~a.initialize('~a', ~a.qubits)"
              final (make-qbits-str size n) final)
      (format "~a.append(~a, ~a.qubits)" final (generate-qiskit-gate-name gate) final)
+     (if (eqv? (qiskit-variant) 'amplitude)
+         (generate-lines*
+          (format "qbit_strings = [~a]"
+                  (generate-qiskit-qbits-strs
+                   (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
+          (format "~a.save_amplitudes(qbit_strings, label='amps')" final))
+         "")
      (format "simulator = Aer.get_backend('statevector_simulator')")
      (format "simulator.set_option('max_parallel_threads', ~a)" (threads-number))
      (format "~a = transpile(~a, simulator, optimization_level=2)" final final)
@@ -1121,6 +1147,10 @@ from qiskit_aer import Aer, AerSimulator"))
      (format "result = job.result()")
      (format "print(f'execution time: {result.time_taken}')")
      (match (qiskit-variant)
+       ('amplitude
+        (generate-lines*
+         "state = result.data(0)['amps']"
+         "print(state)"))
        ('marginal
         (generate-lines*
          "state = result.get_statevector()"
@@ -1236,6 +1266,13 @@ from qiskit_aer import Aer, AerSimulator"))
      (format "~a.initialize('~a', ~a.qubits)"
              final (make-qbits-str size n) final)
      (format "~a.append(~a, ~a.qubits)" final (generate-qiskit-gate-name gate) final)
+     (if (eqv? (qiskit-variant) 'amplitude)
+         (generate-lines*
+          (format "qbit_strings = [~a]"
+                  (generate-qiskit-qbits-strs
+                   (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
+          (format "~a.save_amplitudes(qbit_strings, label='amps')" final))
+         "")
      (format "simulator = Aer.get_backend('statevector_simulator')")
      (format "simulator.set_option('max_parallel_threads', ~a)" (threads-number))
      (format "~a = transpile(~a, simulator, optimization_level=2)" final final)
@@ -1244,6 +1281,10 @@ from qiskit_aer import Aer, AerSimulator"))
      (format "result = job.result()")
      (format "print(f'execution time: {result.time_taken}')")
      (match (qiskit-variant)
+       ('amplitude
+        (generate-lines*
+         "state = result.data(0)['amps']"
+         "print(state)"))
        ('marginal
         (generate-lines*
          "state = result.get_statevector()"
@@ -1597,6 +1638,11 @@ import qsimcirq")
 (define (generate-cirq-name name)
   (string-titlecase (safe-cirq-name name)))
 
+(define (generate-cirq-qbits-strs qbits-strs)
+  (join
+   (map (λ (qbits-str) (format "0b~a" qbits-str)) qbits-strs)
+   ", "))
+
 (define (generate-cirq-circ-append circ-name op-name qids-name qids)
   (format "~a.append(~a(~a))"
           circ-name
@@ -1710,14 +1756,22 @@ import qsimcirq")
     ((scircuit _ _ _)
      (error 'generate-qasm-scirc "Cirq doesn't support ISO circuit!"))))
 
-(define (generate-cirq-execution circ-name qbits)
+(define (generate-cirq-execution circ-name qbits size)
   (generate-lines*
    (format "qsim_options = qsimcirq.QSimOptions(cpu_threads=~a)" (threads-number))
    "qsim_simulator = qsimcirq.QSimSimulator(qsim_options=qsim_options)"
-   (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
    (match (qsim-variant)
+     ('amplitude
+      (generate-lines*
+       (format "qbit_strings = [~a]"
+               (generate-cirq-qbits-strs
+                (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
+       (format "qsim_results = qsim_simulator.compute_amplitudes(program=~a, bitstrings=qbit_strings, qubit_order=~a)"
+               circ-name qbits)
+       "print(qsim_results)"))
      ('marginal
       (generate-lines*
+       (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
        (format "qsim_probabilities = np.abs(qsim_results.final_state_vector.reshape((2,) * len(~a)))" qbits)
        "np.square(qsim_probabilities, out=qsim_probabilities)"
        (format "qsim_marginals = np.zeros((len(~a), 2), dtype='float64')" qbits)
@@ -1726,7 +1780,9 @@ import qsimcirq")
        "    qsim_marginals[i] = np.einsum(qsim_probabilities, qsim_indices, [i], dtype='float64')"
        "print(qsim_marginals)"))
      ('dense
-      "print(qsim_results)"))))
+      (generate-lines*
+       (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
+       "print(qsim_results)")))))
 
 (define (generate-cirq-main gate initials)
   (let* ((name (generate-cirq-name (gensym (gate-name gate))))
@@ -1736,7 +1792,7 @@ import qsimcirq")
      (format "~a = cirq.Circuit()" name)
      (generate-cirq-initialize name qbits size initials)
      (generate-cirq-main-spec name gate qbits)
-     (generate-cirq-execution name qbits))))
+     (generate-cirq-execution name qbits size))))
 
 (define (generate-cirq-prog prog)
   (match prog
@@ -1838,15 +1894,23 @@ import qsimcirq")
       (when (eqv? q #\1)
         (fprintf port "~a.append(cirq.X(~a[~a]))\n" circ-name qbits i)))))
 
-(define (generate-cirq-execution/port port circ-name qbits)
+(define (generate-cirq-execution/port port circ-name qbits size)
   (generate-lines*/port
    port
    (format "qsim_options = qsimcirq.QSimOptions(cpu_threads=~a)" (threads-number))
    "qsim_simulator = qsimcirq.QSimSimulator(qsim_options=qsim_options)"
-   (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
    (match (qsim-variant)
+     ('amplitude
+      (generate-lines*
+       (format "qbit_strings = [~a]"
+               (generate-cirq-qbits-strs
+                (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
+       (format "qsim_results = qsim_simulator.compute_amplitudes(program=~a, bitstrings=qbit_strings, qubit_order=~a)"
+               circ-name qbits)
+       "print(qsim_results)"))
      ('marginal
       (generate-lines*
+       (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
        (format "qsim_probabilities = np.abs(qsim_results.final_state_vector.reshape((2,) * len(~a)))" qbits)
        "np.square(qsim_probabilities, out=qsim_probabilities)"
        (format "qsim_marginals = np.zeros((len(~a), 2), dtype='float64')" qbits)
@@ -1855,7 +1919,9 @@ import qsimcirq")
        "    qsim_marginals[i] = np.einsum(qsim_probabilities, qsim_indices, [i], dtype='float64')"
        "print(qsim_marginals)"))
      ('dense
-      "print(qsim_results)"))))
+      (generate-lines*
+       (format "qsim_results = qsim_simulator.simulate(~a, qubit_order=~a)" circ-name qbits)
+       "print(qsim_results)")))))
 
 (define (generate-cirq-main-spec/port port circ-name gate qbits)
   (match gate
@@ -1879,7 +1945,7 @@ import qsimcirq")
     (generate-lines*/port port (format "~a = cirq.Circuit()" name))
     (generate-cirq-initialize/port port name qbits size initials)
     (generate-cirq-main-spec/port port name gate qbits)
-    (generate-cirq-execution/port port name qbits)))
+    (generate-cirq-execution/port port name qbits size)))
 
 (define (generate-cirq-prog/port port prog)
   (match prog
@@ -1948,6 +2014,11 @@ import quimb.tensor as qtn"
 
 (define (generate-quimb-name name)
   (string-titlecase (safe-quimb-name name)))
+
+(define (generate-quimb-qbits-strs qbits-strs)
+  (join
+   (map (λ (qbits-str) (format "'~a'" qbits-str)) qbits-strs)
+   ", "))
 
 (define (generate-quimb-circ-append/port port circ-name op-name qids-name qids)
   (fprintf port
@@ -2046,6 +2117,17 @@ import quimb.tensor as qtn"
 
 (define (generate-quimb-execution/port port circ-name size)
   (match (quimb-variant)
+    (`(,_ . amplitude)
+     (generate-lines*/port
+      port
+      (format "qbit_strings = [~a]"
+              (generate-quimb-qbits-strs
+               (make-qbits-strs size (amplitude-case-number size (amplitude-default-case-number)))))
+      (format "quimb_results = np.zeros((~a,), dtype='complex128')"
+              (amplitude-case-number size (amplitude-default-case-number)))
+      "for i, qbit_string in enumerate(qbit_strings):"
+      (format "    quimb_results[i] = ~a.amplitude(qbit_string, dtype='complex128')" circ-name)
+      "print(quimb_results)"))
     (`(,_ . marginal)
      (generate-lines*/port
       port

@@ -35,13 +35,13 @@
 
 (define supported-simulators
   (make-parameter
-      `((iso-marginal    . ,gen-iso-case)
-        (qiskit-marginal . ,(gen-qiskit-case 'marginal))
+      `((iso-amplitude    . ,gen-iso-case)
+        (qiskit-amplitude . ,(gen-qiskit-case 'amplitude))
         (qtorch . ,gen-qasm-case)
-        (qsim-marginal   . ,(gen-cirq-case 'marginal))
-        (quimb-mps-marginal . ,(gen-quimb-case 'circuit-mps 'marginal))
-        (quimb-perm-mps-marginal . ,(gen-quimb-case 'circuit-perm-mps 'marginal))
-        (quimb-marginal  . ,(gen-quimb-case 'circuit 'marginal)))))
+        (qsim-amplitude   . ,(gen-cirq-case 'amplitude))
+        (quimb-mps-amplitude . ,(gen-quimb-case 'circuit-mps 'amplitude))
+        (quimb-perm-mps-amplitude . ,(gen-quimb-case 'circuit-perm-mps 'amplitude))
+        (quimb-amplitude  . ,(gen-quimb-case 'circuit 'amplitude)))))
 
 ;;; Oracles
 (define (not n)
@@ -637,12 +637,12 @@
 (define (simon-case gen-benchmarks)
   (parameterize [(supported-simulators `((qtorch . ,gen-qasm-case)))]
     (gen-simon-big-matrix-case 'simon (range 1 2) gen-benchmarks))
-  (parameterize [(supported-simulators `((iso-marginal    . ,gen-iso-case)
-                                         (qiskit-marginal . ,(gen-qiskit-case 'marginal))
-                                         (qsim-marginal   . ,(gen-cirq-case 'marginal))
-                                         (quimb-mps-marginal . ,(gen-quimb-case 'circuit-mps 'marginal))
-                                         (quimb-perm-mps-marginal . ,(gen-quimb-case 'circuit-perm-mps 'marginal))
-                                         (quimb-marginal  . ,(gen-quimb-case 'circuit 'marginal))))]
+  (parameterize [(supported-simulators `((iso-amplitude    . ,gen-iso-case)
+                                         (qiskit-amplitude . ,(gen-qiskit-case 'amplitude))
+                                         (qsim-amplitude   . ,(gen-cirq-case 'amplitude))
+                                         (quimb-mps-amplitude . ,(gen-quimb-case 'circuit-mps 'amplitude))
+                                         (quimb-perm-mps-amplitude . ,(gen-quimb-case 'circuit-perm-mps 'amplitude))
+                                         (quimb-amplitude  . ,(gen-quimb-case 'circuit 'amplitude))))]
     (gen-simon-big-matrix-case 'simon (range 1 5) gen-benchmarks)))
 (define (simon-decompose-case gen-benchmarks)
   (gen-simon-decompose-case 'simon-decompose (range 1 4) gen-benchmarks))
