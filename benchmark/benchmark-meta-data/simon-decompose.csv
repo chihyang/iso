@@ -1,4 +1,4 @@
-qubit-number,gate-number
-2,2
-4,476
-6,97214
+experiment-id,qubit-number,gate-number
+0,2,2
+1,4,476
+2,6,97214

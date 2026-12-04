@@ -450,13 +450,15 @@
       (else (error 'gen-benchmarks "Invalid case spec: must be a list of procedures or one procedure."))))
   (let* ((out-meta (build-path (working-directory) (format "~a.csv" algo-name)))
          (port (open-output-file out-meta #:exists 'replace)))
-    (fprintf port "qubit-number,gate-number")
+    (fprintf port "experiment-id,qubit-number,gate-number")
     (newline port)
-    (for-each
-     (λ (v)
-       (fprintf port "~a,~a" (car v) (cdr v))
-       (newline port))
-     (count-one-benchmark algo-name spec oracle out-size qubits))
+    (let ((onne-benchmark (count-one-benchmark algo-name spec oracle out-size qubits)))
+      (for-each
+       (λ (i v)
+         (fprintf port "~a,~a,~a" i (car v) (cdr v))
+         (newline port))
+       (range (length onne-benchmark))
+       onne-benchmark))
     (close-output-port port)))
 
 (define (gen-bell-state tag gen-benchmarks)
