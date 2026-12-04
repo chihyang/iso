@@ -118,8 +118,8 @@ RUN ln -s /workspace/iso/benchmark/benchmark-meta-data /benchmark/benchmark-meta
     ln -s /workspace/iso/benchmark/run_benchmark_small.sh /benchmark/run_benchmark_small.sh && \
     ln -s /workspace/iso/benchmark/run_benchmark_full.sh /benchmark/run_benchmark_full.sh && \
     ln -s /workspace/iso/benchmark/benchmark_amplitude.py /benchmark/benchmark_amplitude.py && \
-    ln -s /workspace/iso/benchmark/run_benchmark_small.sh /benchmark/run_benchmark_amplitude_small.sh && \
-    ln -s /workspace/iso/benchmark/run_benchmark_full.sh /benchmark/run_benchmark_amplitude_full.sh && \
+    ln -s /workspace/iso/benchmark/run_benchmark_amplitude_small.sh /benchmark/run_benchmark_amplitude_small.sh && \
+    ln -s /workspace/iso/benchmark/run_benchmark_amplitude_full.sh /benchmark/run_benchmark_amplitude_full.sh && \
     ln -s /workspace/iso/benchmark/result_2026_10_11 /benchmark/result_2026_10_11 && \
     ln -s /workspace/iso/benchmark/README.md /benchmark/README.md
 ENV PATH="/benchmark/:${PATH}"
