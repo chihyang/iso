@@ -57,6 +57,7 @@ class IncrementalBenchmarkConfig:
     root: Path
     benchmark_root: Path
     output_path: Path
+    metadata_path: Path
     figure_name: str
     log_path: str
     experiments: List[str]
@@ -136,6 +137,58 @@ def csv_path(config: IncrementalBenchmarkConfig, experiment: str) -> Path:
     return config.output_path / f"{experiment}.csv"
 
 
+def metadata_experiment_id(
+    config: IncrementalBenchmarkConfig,
+    experiment: str,
+    qubit_number: int,
+) -> int:
+    metadata_file = config.metadata_path / f"{experiment}.csv"
+    if not metadata_file.is_file():
+        fail(f"missing experiment metadata: {metadata_file}")
+    with metadata_file.open(newline="") as source:
+        reader = csv.DictReader(source)
+        required = ["experiment-id", "qubit-number"]
+        missing = [
+            column
+            for column in required
+            if reader.fieldnames is None or column not in reader.fieldnames
+        ]
+        if missing:
+            fail(f"metadata is missing columns in {metadata_file}: {missing}")
+        matching_rows = [row for row in reader if row.get("qubit-number") == str(qubit_number)]
+    if not matching_rows:
+        fail(
+            f"qubit number {qubit_number} is not available for {experiment} "
+            f"in {metadata_file}"
+        )
+    if len(matching_rows) > 1:
+        fail(
+            f"qubit number {qubit_number} is ambiguous for {experiment} "
+            f"in {metadata_file}"
+        )
+    value = matching_rows[0].get("experiment-id", "")
+    try:
+        experiment_id = int(value)
+    except (TypeError, ValueError):
+        fail(
+            f"invalid experiment-id for qubit number {qubit_number} "
+            f"in {metadata_file}: {value!r}"
+        )
+    if experiment_id < 0:
+        fail(
+            f"experiment-id must be nonnegative for qubit number {qubit_number} "
+            f"in {metadata_file}: {experiment_id}"
+        )
+    return experiment_id
+
+
+def experiment_specs(config: IncrementalBenchmarkConfig) -> List[tuple[str, int, int]]:
+    return [
+        (experiment, metadata_experiment_id(config, experiment, qubit_number), qubit_number)
+        for experiment, qubit_number in zip(config.experiments, config.qubit_numbers)
+    ]
+
+
 def validate_config(config: IncrementalBenchmarkConfig) -> ToolPaths:
     if len(config.experiments) != len(config.qubit_numbers):
         fail("--experiments and --qubit-numbers must have the same length")
@@ -165,6 +218,9 @@ def validate_config(config: IncrementalBenchmarkConfig) -> ToolPaths:
         fail(f"--benchmark_root is not a directory: {config.benchmark_root}")
     if config.output_path.exists() and not config.output_path.is_dir():
         fail(f"--output_path is not a directory: {config.output_path}")
+    if not config.metadata_path.is_dir():
+        fail(f"--meta_path is not a directory: {config.metadata_path}")
+    experiment_specs(config)
 
     iso_root = config.root / "iso"
     perpl_root = config.root / "perpl"
@@ -248,13 +304,14 @@ def generate_cases(
 def select_case_paths(
     amplitude_number: int,
     experiment: str,
-    qubit_number: int,
+    experiment_id: int,
     config: IncrementalBenchmarkConfig,
 ) -> CasePaths:
     generated_root = config.benchmark_root / f"benchmark_amplitude_{amplitude_number}"
     case_root = generated_root / experiment
     iso_dir = case_root / "iso-amplitude"
-    pattern = f"{experiment}-{qubit_number}-*.iso"
+    case_number = experiment_id + 1
+    pattern = f"{experiment}-{case_number}-*.iso"
     matches = sorted(iso_dir.glob(pattern))
     if len(matches) != 1:
         descriptions = ", ".join(str(path) for path in matches) or "none"
@@ -278,7 +335,7 @@ def select_case_paths(
         iso=iso_file,
         qiskit=generated("qiskit-amplitude", ".py"),
         qsim=generated("qsim-amplitude", ".py"),
-        qtorch=generated("qtorch", ".sim"),
+        qtorch=result("qtorch", ".sim"),
         quimb_mps=generated("quimb-mps-amplitude", ".py"),
         quimb_perm_mps=generated("quimb-perm-mps-amplitude", ".py"),
         quimb=generated("quimb-amplitude", ".py"),
@@ -357,13 +414,14 @@ def run_timed_command(
 def benchmark_one_amplitude(
     amplitude_number: int,
     experiment: str,
+    experiment_id: int,
     qubit_number: int,
     config: IncrementalBenchmarkConfig,
     tools: ToolPaths,
     inactive_metrics: set[str],
     qtorch_average: Optional[float],
 ) -> Dict[str, Union[str, int, float]]:
-    paths = select_case_paths(amplitude_number, experiment, qubit_number, config)
+    paths = select_case_paths(amplitude_number, experiment, experiment_id, config)
     result_paths = [
         paths.ppl,
         paths.ppl_json,
@@ -439,11 +497,14 @@ def benchmark_one_amplitude(
 
 def benchmark_qtorch(
     experiment: str,
-    qubit_number: int,
+    experiment_id: int,
     config: IncrementalBenchmarkConfig,
     tools: ToolPaths,
 ) -> Optional[float]:
-    paths = select_case_paths(config.start, experiment, qubit_number, config)
+    paths = select_case_paths(config.start, experiment, experiment_id, config)
+    if not paths.qtorch.is_file():
+        logging.warning("qTorch input is unavailable for experiment=%s", experiment)
+        return None
     logging.info(
         "Benchmark qTorch experiment=%s, repetitions=%d",
         experiment,
@@ -530,7 +591,7 @@ def draw_experiment_graph(
 
     axis.set_yscale("log")
     axis.set_xlabel("Number of amplitudes")
-    axis.set_title(f"{experiment}, generator input size {qubit_number}")
+    axis.set_title(f"{experiment}, {qubit_number} qubits")
     axis.grid(True, which="both", alpha=0.15)
 
 
@@ -589,7 +650,7 @@ def generate_graph(config: IncrementalBenchmarkConfig) -> Path:
     if not figure_path.is_absolute():
         figure_path = config.output_path / figure_path
     figure_path.parent.mkdir(parents=True, exist_ok=True)
-    specs = list(zip(config.experiments, config.qubit_numbers))
+    specs = [(experiment, qubit_number) for experiment, _, qubit_number in experiment_specs(config)]
     with PdfPages(figure_path) as pdf:
         for chunk in chunk_experiment_specs(specs, size=6):
             figure = make_graph_page(config, chunk)
@@ -613,12 +674,12 @@ def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
     config.output_path.mkdir(parents=True, exist_ok=True)
     fields = ["experiment", "qubit-number", "amplitude-number", *METRICS]
     data_paths: List[Path] = []
-    for experiment, qubit_number in zip(config.experiments, config.qubit_numbers):
+    for experiment, experiment_id, qubit_number in experiment_specs(config):
         data_path = csv_path(config, experiment)
         data_paths.append(data_path)
         backup_existing_output(data_path)
         inactive_metrics: set[str] = set()
-        qtorch_average = benchmark_qtorch(experiment, qubit_number, config, tools)
+        qtorch_average = benchmark_qtorch(experiment, experiment_id, config, tools)
         with data_path.open("w", newline="") as output:
             writer = csv.DictWriter(output, fieldnames=fields)
             writer.writeheader()
@@ -632,6 +693,7 @@ def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
                 row = benchmark_one_amplitude(
                     amplitude_number,
                     experiment,
+                    experiment_id,
                     qubit_number,
                     config,
                     tools,
@@ -676,7 +738,12 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         required=True,
         type=int,
-        help="Input sizes corresponding positionally to --experiments",
+        help="Physical qubit counts corresponding positionally to --experiments",
+    )
+    parser.add_argument(
+        "--meta_path",
+        default="benchmark-meta-data",
+        help="Directory containing per-experiment metadata CSV files",
     )
     parser.add_argument("--start", type=int, default=1, help="First requested amplitude count")
     parser.add_argument("--end", type=int, default=1000, help="Inclusive upper bound for requested amplitude counts")
@@ -714,6 +781,7 @@ def main() -> None:
         root=Path(args.root).resolve(),
         benchmark_root=Path(args.benchmark_root).resolve(),
         output_path=Path(args.output_path).resolve(),
+        metadata_path=Path(args.meta_path).resolve(),
         figure_name=args.figure_name,
         log_path=args.log_path,
         experiments=args.experiments,
