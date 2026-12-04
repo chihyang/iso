@@ -62,13 +62,23 @@ class IncrementalBenchmarkConfig:
     log_path: str
     experiments: List[str]
     qubit_numbers: List[int]
-    start: int
-    end: int
-    step: int
+    starts: List[int]
+    ends: List[int]
+    steps: List[int]
     time_limit: float
     memory_limit: float
     qtorch_repetitions: int
     dry_run: bool
+
+
+@dataclass(frozen=True)
+class ExperimentSpec:
+    experiment: str
+    experiment_id: int
+    qubit_number: int
+    start: int
+    end: int
+    step: int
 
 
 @dataclass(frozen=True)
@@ -115,6 +125,14 @@ def fail(message: str) -> NoReturn:
     raise SystemExit(f"Error: {message}")
 
 
+def expand_experiment_values(values: List[int], count: int, argument: str) -> List[int]:
+    if len(values) == 1:
+        return values * count
+    if len(values) != count:
+        fail(f"{argument} must have one value or one value per experiment")
+    return values
+
+
 def get_safe_memory_limit(ratio: float = 0.95) -> float:
     try:
         page_size = os.sysconf("SC_PAGE_SIZE")
@@ -129,8 +147,8 @@ def limit_resources(memory_gb: float) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (max_bytes, max_bytes))
 
 
-def amplitude_numbers(config: IncrementalBenchmarkConfig) -> range:
-    return range(config.start, config.end + 1, config.step)
+def amplitude_numbers(spec: ExperimentSpec) -> range:
+    return range(spec.start, spec.end + 1, spec.step)
 
 
 def csv_path(config: IncrementalBenchmarkConfig, experiment: str) -> Path:
@@ -182,24 +200,44 @@ def metadata_experiment_id(
     return experiment_id
 
 
-def experiment_specs(config: IncrementalBenchmarkConfig) -> List[tuple[str, int, int]]:
+def experiment_specs(config: IncrementalBenchmarkConfig) -> List[ExperimentSpec]:
     return [
-        (experiment, metadata_experiment_id(config, experiment, qubit_number), qubit_number)
-        for experiment, qubit_number in zip(config.experiments, config.qubit_numbers)
+        ExperimentSpec(
+            experiment=experiment,
+            experiment_id=metadata_experiment_id(config, experiment, qubit_number),
+            qubit_number=qubit_number,
+            start=start,
+            end=end,
+            step=step,
+        )
+        for experiment, qubit_number, start, end, step in zip(
+            config.experiments,
+            config.qubit_numbers,
+            config.starts,
+            config.ends,
+            config.steps,
+        )
     ]
 
 
 def validate_config(config: IncrementalBenchmarkConfig) -> ToolPaths:
-    if len(config.experiments) != len(config.qubit_numbers):
-        fail("--experiments and --qubit-numbers must have the same length")
+    list_lengths = {
+        len(config.experiments),
+        len(config.qubit_numbers),
+        len(config.starts),
+        len(config.ends),
+        len(config.steps),
+    }
+    if len(list_lengths) != 1:
+        fail("--experiments, --qubit_numbers, --start, --end, and --step must have the same length")
     if any(qubit_number <= 0 for qubit_number in config.qubit_numbers):
-        fail("--qubit-numbers values must be > 0")
-    if config.start <= 0:
-        fail("--start must be > 0")
-    if config.end < config.start:
-        fail("--end must be >= --start")
-    if config.step <= 0:
-        fail("--step must be > 0")
+        fail("--qubit_numbers values must be > 0")
+    if any(start <= 0 for start in config.starts):
+        fail("--start values must be > 0")
+    if any(end < start for start, end in zip(config.starts, config.ends)):
+        fail("each --end value must be >= its corresponding --start value")
+    if any(step <= 0 for step in config.steps):
+        fail("--step values must be > 0")
     if config.time_limit <= 0:
         fail("--time_limit must be > 0")
     if config.memory_limit <= 0:
@@ -277,6 +315,7 @@ def printable_command(command: Sequence[Union[str, Path]]) -> str:
 
 def generate_cases(
     amplitude_number: int,
+    experiments: Sequence[str],
     config: IncrementalBenchmarkConfig,
     tools: ToolPaths,
 ) -> None:
@@ -289,7 +328,7 @@ def generate_cases(
         "--amplitude",
         str(amplitude_number),
     ]
-    command.extend(part for experiment in config.experiments for part in ("++bench", experiment))
+    command.extend(part for experiment in experiments for part in ("++bench", experiment))
     logging.info("Generate amplitudes=%d: %s", amplitude_number, printable_command(command))
     if config.dry_run:
         return
@@ -481,7 +520,8 @@ def benchmark_one_amplitude(
     run("qsim-amplitude-simulation", [sys.executable, paths.qsim], paths.qsim_text)
     if qtorch_average is not None:
         row["qtorch-simulation"] = qtorch_average
-        row["qtorch-simulation-full"] = qtorch_average * amplitude_number
+        computed_amplitudes = min(amplitude_number, 2**qubit_number)
+        row["qtorch-simulation-full"] = qtorch_average * computed_amplitudes
     else:
         row["qtorch-simulation"] = ""
         row["qtorch-simulation-full"] = ""
@@ -496,18 +536,17 @@ def benchmark_one_amplitude(
 
 
 def benchmark_qtorch(
-    experiment: str,
-    experiment_id: int,
+    spec: ExperimentSpec,
     config: IncrementalBenchmarkConfig,
     tools: ToolPaths,
 ) -> Optional[float]:
-    paths = select_case_paths(config.start, experiment, experiment_id, config)
+    paths = select_case_paths(spec.start, spec.experiment, spec.experiment_id, config)
     if not paths.qtorch.is_file():
-        logging.warning("qTorch input is unavailable for experiment=%s", experiment)
+        logging.warning("qTorch input is unavailable for experiment=%s", spec.experiment)
         return None
     logging.info(
         "Benchmark qTorch experiment=%s, repetitions=%d",
-        experiment,
+        spec.experiment,
         config.qtorch_repetitions,
     )
     elapsed_times: List[float] = []
@@ -517,14 +556,14 @@ def benchmark_qtorch(
         if not result.succeeded:
             logging.error(
                 "qTorch failed for experiment=%s on repetition %d/%d",
-                experiment,
+                spec.experiment,
                 repetition,
                 config.qtorch_repetitions,
             )
             return None
         elapsed_times.append(result.elapsed)
     average = sum(elapsed_times) / len(elapsed_times)
-    logging.info("qTorch experiment=%s, average=%.6f seconds", experiment, average)
+    logging.info("qTorch experiment=%s, average=%.6f seconds", spec.experiment, average)
     return average
 
 
@@ -650,7 +689,7 @@ def generate_graph(config: IncrementalBenchmarkConfig) -> Path:
     if not figure_path.is_absolute():
         figure_path = config.output_path / figure_path
     figure_path.parent.mkdir(parents=True, exist_ok=True)
-    specs = [(experiment, qubit_number) for experiment, _, qubit_number in experiment_specs(config)]
+    specs = [(spec.experiment, spec.qubit_number) for spec in experiment_specs(config)]
     with PdfPages(figure_path) as pdf:
         for chunk in chunk_experiment_specs(specs, size=6):
             figure = make_graph_page(config, chunk)
@@ -660,12 +699,18 @@ def generate_graph(config: IncrementalBenchmarkConfig) -> Path:
 
 
 def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
+    specs = experiment_specs(config)
+    generation_jobs: Dict[int, List[str]] = {}
+    for spec in specs:
+        for amplitude_number in amplitude_numbers(spec):
+            generation_jobs.setdefault(amplitude_number, []).append(spec.experiment)
+
     for amplitude_number in tqdm(
-        amplitude_numbers(config),
+        sorted(generation_jobs),
         desc="Generate",
         unit="case",
     ):
-        generate_cases(amplitude_number, config, tools)
+        generate_cases(amplitude_number, generation_jobs[amplitude_number], config, tools)
 
     if config.dry_run:
         logging.info("Dry run finished after listing generation commands")
@@ -674,27 +719,31 @@ def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
     config.output_path.mkdir(parents=True, exist_ok=True)
     fields = ["experiment", "qubit-number", "amplitude-number", *METRICS]
     data_paths: List[Path] = []
-    for experiment, experiment_id, qubit_number in experiment_specs(config):
-        data_path = csv_path(config, experiment)
+    for spec in specs:
+        data_path = csv_path(config, spec.experiment)
         data_paths.append(data_path)
         backup_existing_output(data_path)
         inactive_metrics: set[str] = set()
-        qtorch_average = benchmark_qtorch(experiment, experiment_id, config, tools)
+        qtorch_average = benchmark_qtorch(spec, config, tools)
         with data_path.open("w", newline="") as output:
             writer = csv.DictWriter(output, fieldnames=fields)
             writer.writeheader()
             output.flush()
             for amplitude_number in tqdm(
-                amplitude_numbers(config),
-                desc=f"Benchmark {experiment}",
+                amplitude_numbers(spec),
+                desc=f"Benchmark {spec.experiment}",
                 unit="case",
             ):
-                logging.info("Benchmark experiment=%s amplitudes=%d", experiment, amplitude_number)
+                logging.info(
+                    "Benchmark experiment=%s amplitudes=%d",
+                    spec.experiment,
+                    amplitude_number,
+                )
                 row = benchmark_one_amplitude(
                     amplitude_number,
-                    experiment,
-                    experiment_id,
-                    qubit_number,
+                    spec.experiment,
+                    spec.experiment_id,
+                    spec.qubit_number,
                     config,
                     tools,
                     inactive_metrics,
@@ -734,7 +783,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Benchmark experiment names accepted by cases.rkt",
     )
     parser.add_argument(
-        "--qubit-numbers",
+        "--qubit_numbers",
         nargs="+",
         required=True,
         type=int,
@@ -745,9 +794,27 @@ def build_parser() -> argparse.ArgumentParser:
         default="benchmark-meta-data",
         help="Directory containing per-experiment metadata CSV files",
     )
-    parser.add_argument("--start", type=int, default=1, help="First requested amplitude count")
-    parser.add_argument("--end", type=int, default=1000, help="Inclusive upper bound for requested amplitude counts")
-    parser.add_argument("--step", type=int, default=50, help="Increment between requested amplitude counts")
+    parser.add_argument(
+        "--start",
+        type=int,
+        nargs="+",
+        default=[1],
+        help="First requested amplitude count for each experiment",
+    )
+    parser.add_argument(
+        "--end",
+        type=int,
+        nargs="+",
+        default=[1000],
+        help="Inclusive upper amplitude count for each experiment",
+    )
+    parser.add_argument(
+        "--step",
+        type=int,
+        nargs="+",
+        default=[50],
+        help="Amplitude-count increment for each experiment",
+    )
     parser.add_argument(
         "-t",
         "--time_limit",
@@ -777,6 +844,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    experiment_count = len(args.experiments)
     config = IncrementalBenchmarkConfig(
         root=Path(args.root).resolve(),
         benchmark_root=Path(args.benchmark_root).resolve(),
@@ -786,9 +854,9 @@ def main() -> None:
         log_path=args.log_path,
         experiments=args.experiments,
         qubit_numbers=args.qubit_numbers,
-        start=args.start,
-        end=args.end,
-        step=args.step,
+        starts=expand_experiment_values(args.start, experiment_count, "--start"),
+        ends=expand_experiment_values(args.end, experiment_count, "--end"),
+        steps=expand_experiment_values(args.step, experiment_count, "--step"),
         time_limit=args.time_limit,
         memory_limit=args.memory_limit,
         qtorch_repetitions=args.qtorch_repetitions,
