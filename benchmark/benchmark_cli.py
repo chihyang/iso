@@ -535,12 +535,10 @@ def run_command(
                 if result.stderr:
                     logger.error("Subprocess stderr:\n%s", result.stderr.decode("utf-8"))
             except subprocess.TimeoutExpired:
-                tqdm.write(f"[TIMEOUT] {shlex.join(full_cmd)}")
-                logger.info("[EXCEPTION] %s", shlex.join(full_cmd))
+                logger.error("[TIMEOUT] %s", shlex.join(full_cmd))
                 normal = False
             except Exception as exc:
-                tqdm.write(f"[EXCEPTION] {exc}")
-                logger.info("[EXCEPTION] %s", exc)
+                logger.error("[EXCEPTION] %s", exc)
                 normal = False
             time_diff = time.time() - start
 
@@ -548,8 +546,7 @@ def run_command(
             out_port.close()
 
         if not normal:
-            tqdm.write(f"Stop at {ifile}", file=sys.stderr)
-            logger.info("Stop at %s", ifile)
+            logger.error("Stop at %s", ifile)
             break
 
         time_data.append(time_diff)

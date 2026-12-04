@@ -290,10 +290,10 @@ def validate_config(config: IncrementalBenchmarkConfig) -> ToolPaths:
 
 
 def configure_logging(output_path: Path, log_path: str, dry_run: bool) -> None:
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO if dry_run else logging.WARNING)
-    handlers: List[logging.Handler] = [console_handler]
-    if not dry_run:
+    handlers: List[logging.Handler] = []
+    if dry_run:
+        handlers.append(logging.StreamHandler())
+    else:
         log_base = Path(log_path)
         if not log_base.is_absolute():
             log_base = output_path / log_base
@@ -459,6 +459,7 @@ def benchmark_one_amplitude(
     tools: ToolPaths,
     inactive_metrics: set[str],
     qtorch_average: Optional[float],
+    progress,
 ) -> Dict[str, Union[str, int, float]]:
     paths = select_case_paths(amplitude_number, experiment, experiment_id, config)
     result_paths = [
@@ -492,13 +493,16 @@ def benchmark_one_amplitude(
         if metric in inactive_metrics or any(dependency in inactive_metrics for dependency in dependencies):
             row[metric] = ""
             inactive_metrics.add(metric)
+            progress.update(1)
             return False
         result = run_timed_command(metric, command, output_path, config)
         if result.succeeded:
             row[metric] = result.elapsed
+            progress.update(1)
             return True
         row[metric] = ""
         inactive_metrics.add(metric)
+        progress.update(1)
         return False
 
     run("iso-to-perpl", [tools.iso, "perpl", paths.iso, "-o", paths.ppl], None)
@@ -729,28 +733,30 @@ def run_benchmark(config: IncrementalBenchmarkConfig, tools: ToolPaths) -> None:
             writer = csv.DictWriter(output, fieldnames=fields)
             writer.writeheader()
             output.flush()
-            for amplitude_number in tqdm(
-                amplitude_numbers(spec),
+            with tqdm(
+                total=len(amplitude_numbers(spec)) * 10,
                 desc=f"Benchmark {spec.experiment}",
-                unit="case",
-            ):
-                logging.info(
-                    "Benchmark experiment=%s amplitudes=%d",
-                    spec.experiment,
-                    amplitude_number,
-                )
-                row = benchmark_one_amplitude(
-                    amplitude_number,
-                    spec.experiment,
-                    spec.experiment_id,
-                    spec.qubit_number,
-                    config,
-                    tools,
-                    inactive_metrics,
-                    qtorch_average,
-                )
-                writer.writerow(row)
-                output.flush()
+                unit="command",
+            ) as progress:
+                for amplitude_number in amplitude_numbers(spec):
+                    logging.info(
+                        "Benchmark experiment=%s amplitudes=%d",
+                        spec.experiment,
+                        amplitude_number,
+                    )
+                    row = benchmark_one_amplitude(
+                        amplitude_number,
+                        spec.experiment,
+                        spec.experiment_id,
+                        spec.qubit_number,
+                        config,
+                        tools,
+                        inactive_metrics,
+                        qtorch_average,
+                        progress,
+                    )
+                    writer.writerow(row)
+                    output.flush()
 
     figure_path = generate_graph(config)
     for data_path in data_paths:
