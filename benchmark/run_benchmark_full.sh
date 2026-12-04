@@ -6,7 +6,7 @@ python /benchmark/benchmark_cli.py run \
        --prefix benchmark_full \
        -o /benchmark/result/full \
        --meta_path /benchmark/benchmark-meta-data/ \
-       --amplitude 100 \
+       --amplitude 5000 \
        --experiments \
        had-last-qubit \
        bell-state \
