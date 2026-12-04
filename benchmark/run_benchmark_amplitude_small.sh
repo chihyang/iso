@@ -9,5 +9,5 @@ python /benchmark/benchmark_amplitude.py \
        --start 1 \
        --end 5 \
        --step 2 \
-       --qubit_numbers 14 \
+       --qubit_numbers 5 \
        --experiments qft
